@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+sqlalchemy
+pydantic
+python-dotenv
+qrcode[pil]
+Pillow
+httpx
+pytest
+pytest-cov

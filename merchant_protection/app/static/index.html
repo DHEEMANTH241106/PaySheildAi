@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PayShield AI | Merchant Protection Demo</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div><strong>PayShield AI</strong><span>Merchant Protection</span></div>
+    <span class="demo-label">DEMO PAYMENT — NO REAL MONEY</span>
+  </header>
+  <main>
+    <section class="intro">
+      <div>
+        <p class="eyebrow">MERCHANT CONSOLE</p>
+        <h1>Payment protection, at a glance.</h1>
+        <p>Track orders and verify payments against trusted demo records before fulfilling them.</p>
+      </div>
+      <div class="identity">
+        <label for="merchantId">Local demo merchant ID</label>
+        <div class="inline"><input id="merchantId" placeholder="Paste merchant ID"><button id="saveId">Connect</button></div>
+        <small>Register a profile below, or connect using an ID from the seed data.</small>
+      </div>
+    </section>
+    <div id="notice" role="status"></div>
+    <section class="cards" id="stats">
+      <article><span>Total orders</span><strong id="totalOrders">—</strong></article>
+      <article><span>Verified payments</span><strong id="verifiedPayments">—</strong></article>
+      <article><span>Verified amount</span><strong id="totalAmount">—</strong></article>
+      <article><span>Unread alerts</span><strong id="alertCount">—</strong></article>
+    </section>
+    <section class="layout">
+      <div class="panel">
+        <h2>Merchant profile</h2>
+        <form id="registerForm" class="form-grid">
+          <input name="user_id" placeholder="Local user ID" required>
+          <input name="merchant_name" placeholder="Merchant name" required>
+          <input name="shop_name" placeholder="Shop name" required>
+          <input name="email" type="email" placeholder="Email" required>
+          <input name="phone_number" placeholder="Phone number" required>
+          <input name="registered_upi_id" placeholder="Demo UPI ID (e.g. shop@upi)" required>
+          <button>Register demo merchant</button>
+        </form>
+        <div id="profile" class="muted">No merchant connected.</div>
+      </div>
+      <div class="panel">
+        <h2>Create order</h2>
+        <form id="orderForm" class="form-grid">
+          <input name="product_name" placeholder="Product or service" required>
+          <input name="amount_rupees" type="number" min="0.01" step="0.01" placeholder="Amount in ₹" required>
+          <textarea name="description" placeholder="Description (optional)"></textarea>
+          <button>Create pending order</button>
+        </form>
+        <div id="orderResult"></div>
+      </div>
+    </section>
+    <section class="layout">
+      <div class="panel">
+        <h2>Payment simulator</h2>
+        <p class="muted">Creates fake, server-side test records only. Use this to test verification outcomes.</p>
+        <form id="paymentForm" class="form-grid">
+          <input name="order_id" placeholder="Order ID" required>
+          <select name="scenario">
+            <option>SUCCESS</option><option>PENDING</option><option>FAILED</option>
+            <option>INCORRECT_AMOUNT</option><option>INCORRECT_RECEIVER</option>
+            <option>MISSING</option><option>DUPLICATE</option><option>PREVIOUSLY_USED</option><option>HIGH_RISK</option>
+          </select>
+          <input name="transaction_reference" placeholder="Optional existing/reference ID">
+          <button>Simulate (demo only)</button>
+        </form>
+        <form id="verifyForm" class="form-grid top-space">
+          <input name="order_id" placeholder="Order ID" required>
+          <input name="transaction_reference" placeholder="Transaction reference to verify" required>
+          <button class="secondary">Verify trusted record</button>
+        </form>
+        <div id="verificationResult"></div>
+      </div>
+      <div class="panel">
+        <h2>Report suspicious activity</h2>
+        <form id="reportForm" class="form-grid">
+          <input name="order_id" placeholder="Related order ID (optional)">
+          <input name="transaction_reference" placeholder="Transaction reference (optional)">
+          <textarea name="description" minlength="5" placeholder="Describe what looked suspicious" required></textarea>
+          <button class="danger">Submit report for review</button>
+        </form>
+      </div>
+    </section>
+    <section class="panel">
+      <div class="section-heading"><h2>Order management</h2><button id="refresh" class="secondary">Refresh</button></div>
+      <div class="table-wrap"><table><thead><tr><th>Order</th><th>Product</th><th>Expected</th><th>Order status</th><th>QR</th><th>Action</th></tr></thead><tbody id="orders"></tbody></table></div>
+      <div id="qrView"></div>
+    </section>
+    <section class="panel">
+      <div class="section-heading"><h2>Transaction history</h2><button id="export" class="secondary">Export filtered CSV</button></div>
+      <form id="transactionFilters" class="filters">
+        <input name="q" placeholder="Search order or transaction reference">
+        <input name="start_date" type="date" aria-label="Start date">
+        <input name="end_date" type="date" aria-label="End date">
+        <select name="payment_status"><option value="">All payment states</option><option>SUCCESS</option><option>PENDING</option><option>FAILED</option></select>
+        <select name="verification_status"><option value="">All verification states</option><option>VERIFIED</option><option>NOT_FOUND</option><option>AMOUNT_MISMATCH</option><option>RECEIVER_MISMATCH</option><option>DUPLICATE_REFERENCE</option><option>PAYMENT_FAILED</option><option>REVIEW_REQUIRED</option><option>VERIFICATION_UNAVAILABLE</option></select>
+        <button class="secondary">Filter</button>
+      </form>
+      <div class="table-wrap"><table><thead><tr><th>Order</th><th>Transaction reference</th><th>Expected</th><th>Received</th><th>Payment status</th><th>Verification</th><th>Risk</th><th>Date/time</th></tr></thead><tbody id="transactions"></tbody></table></div>
+      <div class="pagination"><button id="previousPage" class="secondary">Previous</button><span id="pageInfo">Page 1</span><button id="nextPage" class="secondary">Next</button></div>
+    </section>
+    <section class="panel">
+      <div class="section-heading"><h2>Fraud alerts</h2><button id="refreshAlerts" class="secondary">Refresh alerts</button></div>
+      <div id="alerts" class="alert-list"></div>
+    </section>
+  </main>
+  <script src="/static/script.js"></script>
+</body>
+</html>
