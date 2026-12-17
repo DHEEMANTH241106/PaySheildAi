@@ -119,16 +119,16 @@ def test_engine_graceful_when_model_missing_and_db_unavailable():
     assert result["fraud_intelligence_status"] == "SHARED_DB_UNAVAILABLE"
 
 
-def test_shared_db_adapter_placeholder_respects_pending_schema():
-    adapter = SharedDBCommunicationIntelligenceAdapter()
+def test_shared_db_adapter_unavailable_graceful():
+    adapter = SharedDBCommunicationIntelligenceAdapter(available=False)
     assert isinstance(adapter, BaseCommunicationIntelligenceAdapter)
     assert isinstance(MockCommunicationIntelligenceAdapter(), BaseCommunicationIntelligenceAdapter)
 
     lookup = adapter.lookup_upi_reputation("reward123@upi")
-    assert lookup["status"] == "UNKNOWN"
-    assert lookup["source"] == "SHARED_DB_SCHEMA_PENDING"
+    assert lookup["status"] == "UNAVAILABLE"
+    assert lookup["source"] == "UNAVAILABLE"
 
     submit = adapter.submit_indicators(
         upi_ids=["reward123@upi"], urls=[], risk_level="HIGH", risk_score=85
     )
-    assert submit == "SHARED_DB_SCHEMA_PENDING"
+    assert submit == "SHARED_DB_UNAVAILABLE"

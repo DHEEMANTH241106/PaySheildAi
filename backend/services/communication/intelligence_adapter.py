@@ -1,26 +1,42 @@
 from abc import ABC, abstractmethod
 from typing import Callable, Dict, List, Optional
+from urllib.parse import urlparse, urlunparse
+from sqlalchemy import func
+from sqlalchemy.exc import SQLAlchemyError
 
+from backend.database.connection import SessionLocal
+from backend.database.tables import CommunicationFlag, ReceiverRiskProfile
 from backend.services.communication.config import logger
 
 
-class BaseCommunicationIntelligenceAdapter(ABC):
-    """
-    Abstract interface for shared fraud intelligence integration.
+def _normalize_url(url: str) -> str:
+    cleaned = url.strip()
+    target = cleaned if cleaned.lower().startswith(("http://", "https://")) else f"http://{cleaned}"
+    try:
+        parsed = urlparse(target)
+        return urlunparse(
+            (
+                parsed.scheme.lower(),
+                parsed.netloc.lower(),
+                parsed.path,
+                parsed.params,
+                parsed.query,
+                parsed.fragment,
+            )
+        )
+    except ValueError:
+        return cleaned.lower()
 
-    Target central infrastructure (confirmed by Dheemanth, schema pending):
-    - Shared database: backend/payshield.db
-    - Central connection: backend/database/connection.py (engine, SessionLocal, Base)
-    - Existing tables: communication_flags, receiver_risk_profiles
-    - Indicator lifecycle: UNVERIFIED, REPORTED, VALIDATED, REJECTED
-    """
+
+class BaseCommunicationIntelligenceAdapter(ABC):
+    """Abstract interface for shared fraud intelligence integration."""
 
     @abstractmethod
     def lookup_upi_reputation(self, upi_id: str) -> Dict:
         """
         Query reputation status for an extracted UPI ID.
-        Expected statuses: CONFIRMED_FLAGGED, VALIDATED_REPORTS,
-        UNVERIFIED_REPORTS, UNKNOWN.
+        Possible statuses: CONFIRMED_FLAGGED, VALIDATED_REPORTS,
+        UNVERIFIED_REPORTS, UNKNOWN, UNAVAILABLE.
         """
 
     @abstractmethod
@@ -34,14 +50,14 @@ class BaseCommunicationIntelligenceAdapter(ABC):
     ) -> str:
         """
         Submit extracted suspicious indicators to shared fraud intelligence.
-        Must not claim INDICATOR_SUBMITTED unless a real DB write succeeds.
+        Must not claim INDICATOR_SUBMITTED unless persistence succeeds.
         """
 
 
 class MockCommunicationIntelligenceAdapter(BaseCommunicationIntelligenceAdapter):
     """
     Local in-memory mock implementation for development and unit/API testing.
-    Does not create a separate SQLite database or invent unconfirmed tables.
+    Does not create a separate SQLite database or touch payshield.db.
     """
 
     def __init__(
@@ -113,7 +129,7 @@ class MockCommunicationIntelligenceAdapter(BaseCommunicationIntelligenceAdapter)
             }
         )
         logger.info(
-            "Recorded %d UPI(s) and %d URL(s) in local mock intelligence store (shared DB pending).",
+            "Recorded %d UPI(s) and %d URL(s) in local mock intelligence store.",
             len(upi_ids),
             len(urls),
         )
@@ -122,30 +138,75 @@ class MockCommunicationIntelligenceAdapter(BaseCommunicationIntelligenceAdapter)
 
 class SharedDBCommunicationIntelligenceAdapter(BaseCommunicationIntelligenceAdapter):
     """
-    Production adapter placeholder for Dheemanth's central SQLAlchemy session
-    (`backend.database.connection.SessionLocal` -> `backend/payshield.db`).
-
-    NOTE: Canonical column mappings for `communication_flags` and
-    `receiver_risk_profiles`, and the semantics of `evidence_status`, are NOT
-    yet finalized. Production SQL queries are intentionally withheld until
-    schema confirmation.
+    Shared SQLAlchemy adapter using Dheemanth's central database session
+    (`backend.database.connection.SessionLocal`) and models (`CommunicationFlag`,
+    `ReceiverRiskProfile`).
     """
 
-    def __init__(self, session_factory: Optional[Callable] = None):
+    def __init__(
+        self,
+        session_factory: Callable = SessionLocal,
+        available: bool = True,
+    ):
         self.session_factory = session_factory
-        self.schema_confirmed = False
+        self.available = available
 
     def lookup_upi_reputation(self, upi_id: str) -> Dict:
-        logger.warning(
-            "SharedDBCommunicationIntelligenceAdapter is pending schema confirmation; returning UNKNOWN."
-        )
-        return {
-            "upi_id": upi_id,
-            "status": "UNKNOWN",
-            "validated_reports": 0,
-            "unverified_reports": 0,
-            "source": "SHARED_DB_SCHEMA_PENDING",
-        }
+        if not self.available:
+            return {
+                "upi_id": upi_id,
+                "status": "UNAVAILABLE",
+                "validated_reports": 0,
+                "unverified_reports": 0,
+                "source": "UNAVAILABLE",
+            }
+
+        normalized_upi = upi_id.strip().lower()
+        session = self.session_factory()
+        try:
+            flags = (
+                session.query(CommunicationFlag)
+                .filter(func.lower(CommunicationFlag.suspicious_upi_id) == normalized_upi)
+                .all()
+            )
+            profile = (
+                session.query(ReceiverRiskProfile)
+                .filter(func.lower(ReceiverRiskProfile.receiver_upi_id) == normalized_upi)
+                .first()
+            )
+
+            validated_count = sum(1 for f in flags if f.evidence_status == "VALIDATED")
+            reported_count = sum(1 for f in flags if f.evidence_status == "REPORTED")
+            unverified_count = sum(1 for f in flags if f.evidence_status == "UNVERIFIED")
+            profile_validated = int(profile.validated_reports or 0) if profile else 0
+            effective_validated = max(validated_count, profile_validated)
+
+            if effective_validated > 0:
+                status = "CONFIRMED_FLAGGED" if effective_validated >= 3 else "VALIDATED_REPORTS"
+            elif (reported_count + unverified_count) > 0:
+                status = "UNVERIFIED_REPORTS"
+            else:
+                # Covers both no records and REJECTED-only records (zero fraud risk)
+                status = "UNKNOWN"
+
+            return {
+                "upi_id": upi_id,
+                "status": status,
+                "validated_reports": effective_validated,
+                "unverified_reports": reported_count + unverified_count,
+                "source": "SHARED_DB",
+            }
+        except SQLAlchemyError as exc:
+            logger.error(f"Database error during UPI reputation lookup: {type(exc).__name__}")
+            return {
+                "upi_id": upi_id,
+                "status": "UNAVAILABLE",
+                "validated_reports": 0,
+                "unverified_reports": 0,
+                "source": "UNAVAILABLE",
+            }
+        finally:
+            session.close()
 
     def submit_indicators(
         self,
@@ -157,12 +218,133 @@ class SharedDBCommunicationIntelligenceAdapter(BaseCommunicationIntelligenceAdap
     ) -> str:
         if not upi_ids and not urls:
             return "NO_INDICATORS_TO_SUBMIT"
+
         if risk_level == "LOW":
             return "NOT_SUBMITTED_LOW_RISK"
-        logger.warning(
-            "SharedDBCommunicationIntelligenceAdapter write skipped: shared schema not yet confirmed."
-        )
-        return "SHARED_DB_SCHEMA_PENDING"
+
+        if not self.available:
+            return "SHARED_DB_UNAVAILABLE"
+
+        session = self.session_factory()
+        try:
+            seen_upis = set()
+            for raw_upi in upi_ids:
+                norm_upi = raw_upi.strip().lower()
+                if not norm_upi or norm_upi in seen_upis:
+                    continue
+                seen_upis.add(norm_upi)
+
+                existing_upi = (
+                    session.query(CommunicationFlag)
+                    .filter(func.lower(CommunicationFlag.suspicious_upi_id) == norm_upi)
+                    .first()
+                )
+                if existing_upi is None:
+                    session.add(
+                        CommunicationFlag(
+                            message_text=None,
+                            suspicious_upi_id=norm_upi,
+                            suspicious_url=None,
+                            risk_score=float(risk_score),
+                            risk_level=risk_level,
+                            evidence_status="UNVERIFIED",
+                        )
+                    )
+
+            seen_urls = set()
+            for raw_url in urls:
+                norm_url = _normalize_url(raw_url)
+                if not norm_url or norm_url in seen_urls:
+                    continue
+                seen_urls.add(norm_url)
+
+                existing_url = (
+                    session.query(CommunicationFlag)
+                    .filter(CommunicationFlag.suspicious_url == norm_url)
+                    .first()
+                )
+                if existing_url is None:
+                    session.add(
+                        CommunicationFlag(
+                            message_text=None,
+                            suspicious_upi_id=None,
+                            suspicious_url=norm_url,
+                            risk_score=float(risk_score),
+                            risk_level=risk_level,
+                            evidence_status="UNVERIFIED",
+                        )
+                    )
+
+            session.commit()
+            logger.info(
+                "Persisted communication indicators to shared DB (analysis_id=%s).",
+                analysis_id,
+            )
+            return "INDICATOR_SUBMITTED"
+        except SQLAlchemyError as exc:
+            session.rollback()
+            logger.error(f"Database error during indicator submission: {type(exc).__name__}")
+            return "SHARED_DB_UNAVAILABLE"
+        finally:
+            session.close()
+
+    def get_receiver_transaction_intelligence(self, receiver_upi_id: str) -> Dict:
+        """
+        Return intelligence in Karthik's expected transaction-module format,
+        strictly separating VALIDATED signals from REPORTED/UNVERIFIED/REJECTED.
+        """
+        if not self.available:
+            return {
+                "status": "UNAVAILABLE",
+                "signals": [],
+                "validated_reports": 0,
+                "reported_reports": 0,
+                "unverified_reports": 0,
+                "verified_reports": 0,
+            }
+
+        normalized_upi = receiver_upi_id.strip().lower()
+        session = self.session_factory()
+        try:
+            flags = (
+                session.query(CommunicationFlag)
+                .filter(func.lower(CommunicationFlag.suspicious_upi_id) == normalized_upi)
+                .all()
+            )
+            profile = (
+                session.query(ReceiverRiskProfile)
+                .filter(func.lower(ReceiverRiskProfile.receiver_upi_id) == normalized_upi)
+                .first()
+            )
+
+            validated_count = sum(1 for f in flags if f.evidence_status == "VALIDATED")
+            reported_count = sum(1 for f in flags if f.evidence_status == "REPORTED")
+            unverified_count = sum(1 for f in flags if f.evidence_status == "UNVERIFIED")
+            profile_validated = int(profile.validated_reports or 0) if profile else 0
+            effective_validated = max(validated_count, profile_validated)
+
+            signals = ["VALIDATED_COMMUNICATION_FRAUD"] if effective_validated > 0 else []
+
+            return {
+                "status": "AVAILABLE",
+                "signals": signals,
+                "validated_reports": effective_validated,
+                "reported_reports": reported_count,
+                "unverified_reports": unverified_count,
+                "verified_reports": effective_validated,
+            }
+        except SQLAlchemyError as exc:
+            logger.error(f"Database error during transaction intelligence lookup: {type(exc).__name__}")
+            return {
+                "status": "UNAVAILABLE",
+                "signals": [],
+                "validated_reports": 0,
+                "reported_reports": 0,
+                "unverified_reports": 0,
+                "verified_reports": 0,
+            }
+        finally:
+            session.close()
 
 
 # Default alias used by CommunicationAnalysisEngine in local development

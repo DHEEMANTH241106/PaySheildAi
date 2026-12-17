@@ -1,3 +1,4 @@
+import os
 from fastapi import APIRouter, HTTPException
 
 from backend.schemas.communication import (
@@ -6,10 +7,20 @@ from backend.schemas.communication import (
 )
 from backend.services.communication.analysis_engine import CommunicationAnalysisEngine
 from backend.services.communication.config import logger
+from backend.services.communication.intelligence_adapter import (
+    MockCommunicationIntelligenceAdapter,
+    SharedDBCommunicationIntelligenceAdapter,
+)
 
 router = APIRouter(prefix="/api/communication", tags=["communication"])
 
-analysis_engine = CommunicationAnalysisEngine()
+_use_shared_db = os.getenv("PAYSHIELD_USE_SHARED_DB", "false").lower() == "true"
+_intelligence_adapter = (
+    SharedDBCommunicationIntelligenceAdapter()
+    if _use_shared_db
+    else MockCommunicationIntelligenceAdapter()
+)
+analysis_engine = CommunicationAnalysisEngine(intelligence_adapter=_intelligence_adapter)
 
 
 @router.post("/analyze", response_model=CommunicationAnalyzeResponse)

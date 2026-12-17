@@ -57,9 +57,21 @@ python backend/main.py
 ## 5. Shared Fraud Intelligence & Transaction Integration Preparation
 
 ### Adapter Architecture (`backend/services/communication/intelligence_adapter.py`)
-- `BaseCommunicationIntelligenceAdapter`: Abstract interface defining `lookup_upi_reputation(upi_id)` and `submit_indicators(upi_ids, urls, risk_level, risk_score)`.
-- `MockCommunicationIntelligenceAdapter` (default alias `CommunicationIntelligenceAdapter`): Local in-memory mock for development and testing. Never claims `INDICATOR_SUBMITTED`; returns `MOCK_RECORDED_SHARED_DB_PENDING` or `SHARED_DB_UNAVAILABLE`.
-- `SharedDBCommunicationIntelligenceAdapter`: Production placeholder accepting a SQLAlchemy `session_factory` (`backend.database.connection.SessionLocal` -> `backend/payshield.db`). Intentionally withholds SQL reads/writes (`SHARED_DB_SCHEMA_PENDING`) until Dheemanth confirms the canonical table/column mappings.
+- `BaseCommunicationIntelligenceAdapter`: Abstract interface defining `lookup_upi_reputation(upi_id)` and `submit_indicators(upi_ids, urls, risk_level, risk_score, analysis_id=None)`.
+- `MockCommunicationIntelligenceAdapter` (default in local dev/API tests): Local in-memory mock; does not touch `payshield.db`.
+- `SharedDBCommunicationIntelligenceAdapter` (activated via `PAYSHIELD_USE_SHARED_DB=true`): Uses Dheemanth's `backend.database.connection.SessionLocal` and `backend.database.tables` (`CommunicationFlag`, `ReceiverRiskProfile`) to persist indicators (`UNVERIFIED` initial status), prevent duplicates, preserve `VALIDATED`/`REJECTED` statuses, and return `UNAVAILABLE` on DB failures.
+
+### Proposed Central Service Contract (`backend/services/fraud_intelligence.py` — Pending Dheemanth Agreement)
+Module 1 proposes the following central service interface owned by Dheemanth:
+- `get_indicator_status(indicator_type: str, indicator_value: str) -> dict`
+- `get_receiver_intelligence(receiver_upi_id: str) -> dict` (returning `status`, `signals`, `validated_reports`, `reported_reports`, `unverified_reports`, `verified_reports`)
+- `submit_indicator(indicator_type: str, indicator_value: str, analysis_id: str, risk_score: float, risk_level: str) -> dict`
+- `update_indicator_lifecycle(indicator_id: int, new_status: str) -> dict` (`UNVERIFIED`, `REPORTED`, `VALIDATED`, `REJECTED`)
+
+### Observed Central Schema Limitations (`dheemanth-backend`)
+1. `CommunicationFlag` (`communication_flags`) does **not** have an `analysis_id` column yet, so multiple indicators from one message cannot be foreign-key linked in SQL without adding `analysis_id` or a dedicated `fraud_indicators` table.
+2. `CommunicationFlag` has no `UNIQUE` constraint on `suspicious_upi_id` or `suspicious_url`; deduplication is currently enforced at the adapter query layer.
+3. `backend/database/tables.py` originally imported `from database.connection import Base`; updated with a fallback `from backend.database.connection import Base` so root-level `pytest` and `backend/main.py` share a single `Base` metadata instance.
 
 ### Karthik's Transaction Module Integration Contract
 Inspected `backend/services/transaction/intelligence_adapter.py`, `feature_engineering.py`, and `risk_rules.py`:
