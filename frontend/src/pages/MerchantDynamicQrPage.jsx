@@ -16,12 +16,15 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { useI18n } from '../context/I18nContext';
 import { confirmDynamicMerchantQr, createDynamicMerchantQr } from '../services/api';
+import { SpeakAlertButton } from '../components/LanguageAndA11yBar';
 
 const QUICK_AMOUNTS = [20, 50, 100, 250, 500];
 
 export function MerchantDynamicQrPage() {
   const { currentUser, dynamicQrs, registerDynamicQr, updateDynamicQr, recordMerchantReceipt } = useApp();
+  const { t } = useI18n();
 
   const [merchantName, setMerchantName] = useState(
     currentUser?.role?.includes('Store') ? currentUser.name : `${currentUser?.name || 'Merchant'} Store`
@@ -193,9 +196,9 @@ export function MerchantDynamicQrPage() {
               <Store size={22} color="#93c5fd" />
             </div>
             <div>
-              <div style={{ fontWeight: 700, fontSize: '1rem' }}>Merchant Dynamic Single-Use QR</div>
+              <div style={{ fontWeight: 700, fontSize: '1rem' }}>{t('merchantBannerTitle')}</div>
               <div style={{ fontSize: '0.8rem', color: '#cbd5e1' }}>
-                Lock exact bill amount (e.g. ₹50). Once paid, the QR auto-dismisses so it cannot be reused.
+                {t('merchantBannerSub')}
               </div>
             </div>
           </div>
@@ -210,15 +213,15 @@ export function MerchantDynamicQrPage() {
         <form className="card" onSubmit={handleCreateQr} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div className="card-header" style={{ marginBottom: 2 }}>
             <div>
-              <h2 className="card-title">Create Exact-Amount Payment QR</h2>
-              <p className="card-subtitle">Enter bill total for the customer at the counter</p>
+              <h2 className="card-title">{t('createExactQrTitle')}</h2>
+              <p className="card-subtitle">{t('createExactQrSub')}</p>
             </div>
-            <BadgeIndianRupee size={20} color="#2563eb" />
+            <BadgeIndianRupee size={20} color="#2563eb" aria-hidden="true" />
           </div>
 
           <div className="form-group">
             <label className="form-label" htmlFor="merchant-amount">
-              Exact Bill Amount (₹)
+              {t('exactBillAmount')}
             </label>
             <input
               id="merchant-amount"
@@ -310,16 +313,16 @@ export function MerchantDynamicQrPage() {
           </div>
 
           <button type="submit" className="btn btn-primary" style={{ width: '100%', padding: '12px 16px' }} disabled={busy}>
-            <Plus size={17} />
-            Generate Single-Use ₹{Number(amount || 0).toLocaleString('en-IN')} QR
+            <Plus size={17} aria-hidden="true" />
+            {t('generateSingleUseBtn', { amount: Number(amount || 0).toLocaleString('en-IN') })}
           </button>
         </form>
 
         {/* Right: Active Customer Scan Display & Dismissal Lifecycle */}
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }} aria-live="polite">
           <div className="card-header" style={{ marginBottom: 0 }}>
             <div>
-              <h2 className="card-title">Customer Scan Terminal</h2>
+              <h2 className="card-title">{t('customerScanTerminal')}</h2>
               <p className="card-subtitle">
                 {activeQr ? `Ref ${activeQr.id} · ${activeQr.merchantName}` : 'Generate a QR to accept payment'}
               </p>
@@ -335,9 +338,9 @@ export function MerchantDynamicQrPage() {
                 }`}
               >
                 {activeQr.status === 'ACTIVE'
-                  ? 'AWAITING PAYMENT'
+                  ? t('awaitingPayment')
                   : activeQr.status === 'PAID_AND_DISMISSED'
-                  ? 'PAID & DISMISSED'
+                  ? t('paidAndDismissed')
                   : activeQr.status}
               </span>
             )}
@@ -345,18 +348,23 @@ export function MerchantDynamicQrPage() {
 
           {feedback && (
             <div
+              role="alert"
               className={`alert-banner ${
                 feedback.type === 'success' ? 'low' : feedback.type === 'warning' ? 'medium' : 'critical'
               }`}
+              style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}
             >
-              {feedback.type === 'success' ? (
-                <CheckCircle2 size={18} />
-              ) : feedback.type === 'warning' ? (
-                <AlertTriangle size={18} />
-              ) : (
-                <ShieldAlert size={18} />
-              )}
-              <div style={{ fontSize: '0.84rem', fontWeight: 600 }}>{feedback.text}</div>
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, flex: '1 1 200px' }}>
+                {feedback.type === 'success' ? (
+                  <CheckCircle2 size={18} aria-hidden="true" />
+                ) : feedback.type === 'warning' ? (
+                  <AlertTriangle size={18} aria-hidden="true" />
+                ) : (
+                  <ShieldAlert size={18} aria-hidden="true" />
+                )}
+                <div style={{ fontSize: '0.84rem', fontWeight: 600 }}>{feedback.text}</div>
+              </div>
+              <SpeakAlertButton text={feedback.text} />
             </div>
           )}
 
@@ -448,8 +456,8 @@ export function MerchantDynamicQrPage() {
                   disabled={busy}
                   onClick={() => handleSimulatePayment(activeQr.amount)}
                 >
-                  <CheckCircle2 size={16} />
-                  Receive Exact ₹{activeQr.amount.toFixed(2)} &amp; Dismiss QR
+                  <CheckCircle2 size={16} aria-hidden="true" />
+                  {t('receiveExactDismissBtn', { amount: activeQr.amount.toFixed(2) })}
                 </button>
               </div>
 
@@ -460,15 +468,15 @@ export function MerchantDynamicQrPage() {
                   disabled={busy}
                   onClick={() => handleSimulatePayment(Math.max(1, Math.round(activeQr.amount * 0.1)))}
                 >
-                  Test Mismatch (₹{Math.max(1, Math.round(activeQr.amount * 0.1))})
+                  {t('testMismatchBtn', { amount: Math.max(1, Math.round(activeQr.amount * 0.1)) })}
                 </button>
                 <button type="button" className="btn btn-secondary btn-sm" onClick={handleCopyUri}>
-                  <Copy size={14} />
-                  {copied ? 'Copied URI!' : 'Copy UPI URI'}
+                  <Copy size={14} aria-hidden="true" />
+                  {copied ? t('copiedBtn') : t('copyUriBtn')}
                 </button>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={handleManualDismiss} style={{ color: '#dc2626' }}>
-                  <Trash2 size={14} />
-                  Dismiss
+                  <Trash2 size={14} aria-hidden="true" />
+                  {t('dismissBtn')}
                 </button>
               </div>
             </div>

@@ -3,6 +3,8 @@ import { CheckCircle2, Link2, MessageSquareWarning, ScanSearch, ShieldAlert } fr
 import { analyzeScamMessage } from '../services/api';
 import { getRiskTier } from '../services/fraudEngine';
 import { RiskGauge } from '../components/RiskVisuals';
+import { useI18n } from '../context/I18nContext';
+import { SpeakAlertButton } from '../components/LanguageAndA11yBar';
 
 const SAMPLE_MESSAGES = [
   {
@@ -24,6 +26,7 @@ const SAMPLE_MESSAGES = [
 ];
 
 export function ScamDetectorPage() {
+  const { t } = useI18n();
   const [message, setMessage] = useState(SAMPLE_MESSAGES[0].text);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
@@ -71,7 +74,7 @@ export function ScamDetectorPage() {
         <form className="card" onSubmit={handleAnalyze} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div className="card-header" style={{ marginBottom: 0 }}>
             <div>
-              <h2 className="card-title">Scam Message & Phishing URL Analyzer</h2>
+              <h2 className="card-title">{t('scamTitle')}</h2>
               <p className="card-subtitle">Paste suspicious SMS, WhatsApp forwards, or payment links</p>
             </div>
             <MessageSquareWarning size={20} color="#ea580c" />
@@ -97,19 +100,24 @@ export function ScamDetectorPage() {
               Detects urgency pressure, URL shorteners, remote-access apps & PIN traps.
             </span>
             <button type="submit" className="btn btn-primary" disabled={loading}>
-              <ScanSearch size={15} />
-              {loading ? 'Scanning Message...' : 'Scan Message & Links'}
+              <ScanSearch size={15} aria-hidden="true" />
+              {loading ? 'Scanning Message...' : t('scanMsgBtn')}
             </button>
           </div>
         </form>
 
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }} aria-live="polite">
           <div className="card-header" style={{ marginBottom: 0 }}>
             <div>
               <h2 className="card-title">NLP Threat Assessment</h2>
-              <p className="card-subtitle">Phishing intent classification & extracted indicators</p>
+              <p className="card-subtitle">Phishing intent classification &amp; extracted indicators</p>
             </div>
-            {result && <span className="badge badge-brand">{result.source}</span>}
+            {result && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <span className="badge badge-brand">{result.source}</span>
+                <SpeakAlertButton text={`${result.verdict}. Risk score ${result.riskScore}. ${result.recommendation}`} />
+              </div>
+            )}
           </div>
 
           {!result ? (

@@ -21,17 +21,20 @@ import {
 } from 'chart.js';
 import { Bar } from 'react-chartjs-2';
 import { useApp } from '../context/AppContext';
+import { useI18n } from '../context/I18nContext';
 import { RiskBadge } from '../components/RiskVisuals';
+import { SpeakAlertButton } from '../components/LanguageAndA11yBar';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend);
 
 export function DashboardOverview() {
   const { currentUser, transactions, alerts } = useApp();
+  const { t } = useI18n();
 
-  const blockedOrWarned = transactions.filter((t) => t.riskScore >= 60).length;
+  const blockedOrWarned = transactions.filter((tItem) => tItem.riskScore >= 60).length;
   const activeAlerts = alerts.filter((a) => a.status === 'Active').length;
   const avgRisk = transactions.length
-    ? Math.round(transactions.reduce((acc, t) => acc + t.riskScore, 0) / transactions.length)
+    ? Math.round(transactions.reduce((acc, tItem) => acc + tItem.riskScore, 0) / transactions.length)
     : 0;
 
   const weeklyChartData = {
@@ -69,96 +72,112 @@ export function DashboardOverview() {
       icon: Activity,
       color: '#2563eb',
       bg: '#eff6ff',
-      title: '1. Transaction ML',
-      desc: 'Score payments using amount deviation, 5-min velocity, new receiver & time anomalies.',
+      title: `1. ${t('navTxMl')}`,
+      desc: t('pageTxSub'),
     },
     {
       to: '/qr-analyzer',
       icon: QrCode,
       color: '#7c3aed',
       bg: '#f5f3ff',
-      title: '2. QR & UPI Analyzer',
-      desc: 'Upload or paste a UPI QR code to catch pre-filled lures & brand spoofing.',
+      title: `2. ${t('navQrAnalyzer')}`,
+      desc: t('pageQrSub'),
     },
     {
       to: '/scam-detector',
       icon: MessageSquareWarning,
       color: '#ea580c',
       bg: '#fff7ed',
-      title: '3. Scam SMS & URL',
-      desc: 'Screen WhatsApp & SMS messages for KYC threats, shorteners & PIN traps.',
+      title: `3. ${t('navScamSms')}`,
+      desc: t('pageScamSub'),
     },
     {
       to: '/alerts-history',
       icon: BellRing,
       color: '#059669',
       bg: '#ecfdf5',
-      title: '4. Alerts & SHAP',
-      desc: 'Inspect personalized explanations, baseline profile & full transaction history.',
+      title: `4. ${t('navAlertsHistory')}`,
+      desc: t('pageAlertsSub'),
     },
   ];
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      {/* Elder-Friendly Simple Safety Guidance Banner */}
+      <div
+        className="alert-banner low"
+        role="region"
+        aria-label={t('elderSafetyBannerTitle')}
+        style={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}
+      >
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, flex: '1 1 260px' }}>
+          <ShieldCheck size={20} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+          <div style={{ fontSize: '0.88rem' }}>
+            <strong>{t('elderSafetyBannerTitle')}:</strong> {t('elderSafetyBannerBody')}
+          </div>
+        </div>
+        <SpeakAlertButton text={`${t('elderSafetyBannerTitle')}. ${t('elderSafetyBannerBody')}`} />
+      </div>
+
       {/* KPI Row */}
       <div className="grid-4">
         <div className="card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
             <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
-              Screened Transactions
+              {t('kpiScreened')}
             </span>
-            <ShieldCheck size={18} color="#2563eb" />
+            <ShieldCheck size={18} color="#2563eb" aria-hidden="true" />
           </div>
           <div className="tabular" style={{ fontSize: '1.75rem', fontWeight: 800 }}>
             {transactions.length}
           </div>
           <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 4 }}>
-            Active profile: {currentUser?.name}
+            {currentUser?.name}
           </div>
         </div>
 
         <div className="card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
             <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
-              Flagged / Blocked
+              {t('kpiFlagged')}
             </span>
-            <ShieldAlert size={18} color="#dc2626" />
+            <ShieldAlert size={18} color="#dc2626" aria-hidden="true" />
           </div>
           <div className="tabular" style={{ fontSize: '1.75rem', fontWeight: 800, color: '#dc2626' }}>
             {blockedOrWarned}
           </div>
           <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 4 }}>
-            Risk score ≥ 60 threshold
+            Risk score ≥ 60
           </div>
         </div>
 
         <div className="card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
             <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
-              Active Alerts
+              {t('kpiActiveAlerts')}
             </span>
-            <AlertTriangle size={18} color="#d97706" />
+            <AlertTriangle size={18} color="#d97706" aria-hidden="true" />
           </div>
           <div className="tabular" style={{ fontSize: '1.75rem', fontWeight: 800, color: '#d97706' }}>
             {activeAlerts}
           </div>
           <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 4 }}>
-            Pending user review
+            {t('navAlerts')}
           </div>
         </div>
 
         <div className="card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
             <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
-              Baseline Avg Spend
+              {t('kpiAvgSpend')}
             </span>
-            <Activity size={18} color="#059669" />
+            <Activity size={18} color="#059669" aria-hidden="true" />
           </div>
           <div className="tabular" style={{ fontSize: '1.75rem', fontWeight: 800 }}>
             ₹{currentUser?.baseline.avgAmount.toLocaleString('en-IN')}
           </div>
           <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 4 }}>
-            Avg portfolio risk: {avgRisk}/100
+            Avg risk: {avgRisk}/100
           </div>
         </div>
       </div>
@@ -190,23 +209,23 @@ export function DashboardOverview() {
               flexShrink: 0,
             }}
           >
-            <Store size={22} color="#93c5fd" />
+            <Store size={22} color="#93c5fd" aria-hidden="true" />
           </div>
           <div>
-            <div style={{ fontWeight: 700, fontSize: '1rem' }}>Merchant Dynamic Single-Use QR</div>
+            <div style={{ fontWeight: 700, fontSize: '1rem' }}>{t('bannerMerchantTitle')}</div>
             <div style={{ fontSize: '0.82rem', color: '#dbeafe' }}>
-              Generate an exact-amount QR (e.g. ₹50) at the shop counter — auto-dismisses as soon as paid.
+              {t('bannerMerchantSub')}
             </div>
           </div>
         </div>
         <span className="btn btn-sm" style={{ background: '#fff', color: '#0f172a' }}>
-          Create Bill QR <ArrowUpRight size={15} />
+          {t('createBillQr')} <ArrowUpRight size={15} aria-hidden="true" />
         </span>
       </Link>
 
       {/* 4 Modules Quick Launch */}
       <div>
-        <h2 style={{ margin: '0 0 12px', fontSize: '1rem', fontWeight: 700 }}>PayShield AI Protection Modules</h2>
+        <h2 style={{ margin: '0 0 12px', fontSize: '1rem', fontWeight: 700 }}>{t('modulesHeading')}</h2>
         <div className="grid-4">
           {modules.map((m) => {
             const Icon = m.icon;
@@ -234,9 +253,9 @@ export function DashboardOverview() {
                       placeItems: 'center',
                     }}
                   >
-                    <Icon size={20} />
+                    <Icon size={20} aria-hidden="true" />
                   </div>
-                  <ArrowUpRight size={17} color="#64748b" />
+                  <ArrowUpRight size={17} color="#64748b" aria-hidden="true" />
                 </div>
                 <div style={{ fontWeight: 700, fontSize: '0.94rem' }}>{m.title}</div>
                 <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', lineHeight: 1.45 }}>{m.desc}</div>
@@ -253,7 +272,7 @@ export function DashboardOverview() {
             <div>
               <h3 className="card-title">{currentUser?.name}&apos;s 30-Day Behavioral Baseline</h3>
               <p className="card-subtitle">
-                Normal range {currentUser?.baseline.typicalRange} · Usual window {currentUser?.baseline.usualHours}
+                {currentUser?.baseline.typicalRange} · {currentUser?.baseline.usualHours}
               </p>
             </div>
             <span className="badge badge-brand">{currentUser?.baseline.paymentFrequency} Freq</span>
@@ -292,11 +311,11 @@ export function DashboardOverview() {
         <div className="card">
           <div className="card-header">
             <div>
-              <h3 className="card-title">Recent Screened Transactions</h3>
+              <h3 className="card-title">{t('recentTxTitle')}</h3>
               <p className="card-subtitle">Latest risk verdicts across channels</p>
             </div>
             <Link to="/alerts-history" className="btn btn-secondary btn-sm">
-              View All
+              {t('viewAll')}
             </Link>
           </div>
 

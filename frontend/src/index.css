@@ -556,6 +556,71 @@ textarea {
   background: var(--brand-soft);
 }
 
+/* Accessibility: Skip Link, Focus Rings, Elder Mode & Reduced Motion */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 8px;
+  z-index: 100;
+  background: var(--brand);
+  color: #fff;
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-weight: 700;
+}
+
+.skip-link:focus {
+  left: 12px;
+}
+
+:focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: 2px;
+}
+
+html.elder-mode {
+  font-size: 18px;
+  --text-secondary: #1e293b;
+  --text-muted: #334155;
+  --border-color: #94a3b8;
+  --border-strong: #475569;
+}
+
+html.elder-mode .btn,
+html.elder-mode .input,
+html.elder-mode .select,
+html.elder-mode .chip-btn,
+html.elder-mode .bottom-nav-item {
+  min-height: 48px;
+}
+
+html.elder-mode .btn {
+  font-size: 0.96rem;
+  font-weight: 700;
+  border-width: 2px;
+}
+
+html.elder-mode .card {
+  border-width: 2px;
+  border-color: #cbd5e1;
+}
+
+html.elder-mode .nav-item {
+  min-height: 48px;
+  font-size: 0.98rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 /* Modal */
 .modal-backdrop {
   position: fixed;

@@ -8,7 +8,10 @@
     "dev": "vite --host",
     "dev:tunnel": "npx --yes localtunnel --port 5173",
     "build": "vite build",
-    "preview": "vite preview --host"
+    "preview": "vite preview --host",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "setup": "npm install && npm test && npm run build"
   },
   "dependencies": {
     "chart.js": "^4.4.7",
@@ -21,7 +24,11 @@
     "react-router-dom": "^6.28.0"
   },
   "devDependencies": {
+    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/react": "^16.1.0",
     "@vitejs/plugin-react": "^4.3.4",
-    "vite": "^6.0.6"
+    "jsdom": "^25.0.1",
+    "vite": "^6.0.6",
+    "vitest": "^2.1.8"
   }
 }

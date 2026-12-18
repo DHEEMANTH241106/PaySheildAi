@@ -2,9 +2,12 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, CheckCircle2, Lock, ShieldCheck, Smartphone, UserCheck } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { useI18n } from '../context/I18nContext';
+import { LanguageAndA11yBar } from '../components/LanguageAndA11yBar';
 
 export function LoginPage() {
   const { users, loginUser } = useApp();
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [selectedId, setSelectedId] = useState(users[0]?.id || 'user_rahul');
   const [customName, setCustomName] = useState('');
@@ -23,7 +26,7 @@ export function LoginPage() {
     const baseTemplate = users[0];
     loginUser({
       ...baseTemplate,
-      id: 'user_rahul', // maps to Rahul's demo ledger while customizing display identity
+      id: 'user_rahul',
       name: customName.trim(),
       upiId: customUpi.trim(),
       role: 'Custom Session User',
@@ -43,11 +46,17 @@ export function LoginPage() {
         minHeight: '100vh',
         background: 'radial-gradient(circle at top right, #dbeafe 0%, #f3f6fb 48%, #eef2ff 100%)',
         display: 'flex',
+        flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: '32px 16px',
+        padding: '24px 16px',
+        gap: 16,
       }}
     >
+      <div style={{ maxWidth: 1040, width: '100%', display: 'flex', justifyContent: 'flex-end' }}>
+        <LanguageAndA11yBar />
+      </div>
+
       <div style={{ maxWidth: 1040, width: '100%', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 24, alignItems: 'stretch' }}>
         {/* Left Hero Panel */}
         <div
@@ -64,26 +73,26 @@ export function LoginPage() {
         >
           <div>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10, padding: '6px 12px', borderRadius: 999, background: 'rgba(59,130,246,0.18)', border: '1px solid rgba(96,165,250,0.35)', fontSize: '0.8rem', fontWeight: 600, color: '#93c5fd', marginBottom: 20 }}>
-              <ShieldCheck size={16} />
-              AI-Powered Digital Payment Safety Platform
+              <ShieldCheck size={16} aria-hidden="true" />
+              {t('loginHeroTag')}
             </div>
             <h1 style={{ margin: '0 0 12px', fontSize: '2rem', fontWeight: 800, letterSpacing: '-0.02em', lineHeight: 1.15 }}>
-              PayShield AI
+              {t('brandName')}
             </h1>
             <p style={{ margin: '0 0 24px', color: '#cbd5e1', fontSize: '0.96rem', lineHeight: 1.6 }}>
-              Detect fraudulent UPI transactions, malicious payment QR codes, and phishing SMS/WhatsApp scams before
-              you enter your PIN — with explainable SHAP risk reasoning.
+              {t('loginHeroDesc')}
             </p>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               {[
-                'Module 1: ML Transaction Fraud Detection (Random Forest + XGBoost)',
-                'Module 2: QR Code & UPI Handle Spoofing Analyzer',
-                'Module 3: Phishing SMS, WhatsApp & Link Classifier',
-                'Module 4: Personalized Behavioral Alerts & SHAP Explanations',
+                t('navTxMl'),
+                t('navQrAnalyzer'),
+                t('navScamSms'),
+                t('navMerchantQr'),
+                t('navAlertsHistory'),
               ].map((item) => (
-                <div key={item} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: '0.88rem', color: '#e2e8f0' }}>
-                  <CheckCircle2 size={17} color="#34d399" style={{ flexShrink: 0 }} />
+                <div key={item} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: '0.9rem', color: '#e2e8f0' }}>
+                  <CheckCircle2 size={17} color="#34d399" style={{ flexShrink: 0 }} aria-hidden="true" />
                   <span>{item}</span>
                 </div>
               ))}
@@ -98,11 +107,10 @@ export function LoginPage() {
               background: 'rgba(255,255,255,0.06)',
               border: '1px solid rgba(255,255,255,0.1)',
               fontSize: '0.79rem',
-              color: '#94a3b8',
+              color: '#cbd5e1',
             }}
           >
-            <strong style={{ color: '#e2e8f0' }}>Prototype Scope Notice:</strong> Simulated UPI telemetry and ML
-            scoring run via FastAPI or local fallback engine for safe demonstration.
+            <strong>{t('elderSafetyBannerTitle')}:</strong> {t('elderSafetyBannerBody')}
           </div>
         </div>
 
@@ -120,8 +128,8 @@ export function LoginPage() {
                 boxShadow: mode === 'demo' ? 'var(--shadow-sm)' : 'none',
               }}
             >
-              <UserCheck size={15} />
-              Demo Personas
+              <UserCheck size={15} aria-hidden="true" />
+              {t('loginDemoTab')}
             </button>
             <button
               type="button"
@@ -134,16 +142,16 @@ export function LoginPage() {
                 boxShadow: mode === 'custom' ? 'var(--shadow-sm)' : 'none',
               }}
             >
-              <Lock size={15} />
-              Custom Sign-In
+              <Lock size={15} aria-hidden="true" />
+              {t('loginCustomTab')}
             </button>
           </div>
 
           {mode === 'demo' ? (
             <>
-              <h2 style={{ margin: '0 0 4px', fontSize: '1.2rem' }}>Select a Demo User Profile</h2>
+              <h2 style={{ margin: '0 0 4px', fontSize: '1.2rem' }}>{t('loginSelectTitle')}</h2>
               <p style={{ margin: '0 0 16px', fontSize: '0.86rem', color: 'var(--text-secondary)' }}>
-                Each persona carries a distinct 30-day behavioral baseline so you can test personalized fraud detection.
+                {t('loginSelectSub')}
               </p>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 20 }}>
@@ -154,6 +162,7 @@ export function LoginPage() {
                       key={u.id}
                       type="button"
                       onClick={() => setSelectedId(u.id)}
+                      aria-pressed={active}
                       style={{
                         textAlign: 'left',
                         padding: 14,
@@ -212,19 +221,19 @@ export function LoginPage() {
               </div>
 
               <button type="button" className="btn btn-primary" style={{ width: '100%', padding: '11px 16px' }} onClick={handleDemoLogin}>
-                <span>Launch PayShield Dashboard</span>
-                <ArrowRight size={17} />
+                <span>{t('loginLaunchBtn')}</span>
+                <ArrowRight size={17} aria-hidden="true" />
               </button>
             </>
           ) : (
             <form onSubmit={handleCustomLogin} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <h2 style={{ margin: '0 0 2px', fontSize: '1.2rem' }}>Sign In with UPI Profile</h2>
+              <h2 style={{ margin: '0 0 2px', fontSize: '1.2rem' }}>{t('loginCustomTitle')}</h2>
               <p style={{ margin: '0 0 6px', fontSize: '0.86rem', color: 'var(--text-secondary)' }}>
-                Enter your display name and UPI VPA to initialize a monitored demo session.
+                {t('loginCustomSub')}
               </p>
 
               <div className="form-group">
-                <label className="form-label" htmlFor="login-name">Full Name</label>
+                <label className="form-label" htmlFor="login-name">{t('fullName')}</label>
                 <input
                   id="login-name"
                   className="input"
@@ -236,7 +245,7 @@ export function LoginPage() {
               </div>
 
               <div className="form-group">
-                <label className="form-label" htmlFor="login-upi">UPI ID (VPA)</label>
+                <label className="form-label" htmlFor="login-upi">{t('upiIdLabel')}</label>
                 <input
                   id="login-upi"
                   className="input mono"
@@ -248,13 +257,13 @@ export function LoginPage() {
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                <Smartphone size={15} />
-                <span>Device fingerprint & behavioral baseline initialized for session</span>
+                <Smartphone size={15} aria-hidden="true" />
+                <span>Device fingerprint &amp; behavioral baseline initialized for session</span>
               </div>
 
               <button type="submit" className="btn btn-primary" style={{ width: '100%', padding: '11px 16px', marginTop: 6 }}>
-                <span>Continue to Dashboard</span>
-                <ArrowRight size={17} />
+                <span>{t('loginContinueBtn')}</span>
+                <ArrowRight size={17} aria-hidden="true" />
               </button>
             </form>
           )}

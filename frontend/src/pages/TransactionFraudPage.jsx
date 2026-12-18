@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { Activity, AlertOctagon, CheckCircle2, Cpu, Play, RotateCcw, ShieldAlert } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { useI18n } from '../context/I18nContext';
 import { analyzeTransaction } from '../services/api';
 import { getRiskTier } from '../services/fraudEngine';
 import { RiskGauge, ShapFeatureList } from '../components/RiskVisuals';
+import { SpeakAlertButton } from '../components/LanguageAndA11yBar';
 
 const PRESETS = [
   {
@@ -70,6 +72,7 @@ const PRESETS = [
 
 export function TransactionFraudPage() {
   const { currentUser, addAnalyzedTransaction } = useApp();
+  const { t } = useI18n();
   const [form, setForm] = useState(PRESETS[1].values);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -83,9 +86,11 @@ export function TransactionFraudPage() {
     e.preventDefault();
     setLoading(true);
     setError('');
+    const t0 = performance.now();
     try {
       const res = await analyzeTransaction(form, currentUser);
-      setResult(res);
+      const latencyMs = Math.max(1, Math.round(performance.now() - t0));
+      setResult({ ...res, latencyMs });
       addAnalyzedTransaction(form, res);
     } catch (err) {
       setError(err.message || 'Failed to evaluate transaction');
@@ -127,9 +132,9 @@ export function TransactionFraudPage() {
         <form className="card" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div className="card-header" style={{ marginBottom: 4 }}>
             <div>
-              <h2 className="card-title">Transaction Feature Simulator</h2>
+              <h2 className="card-title">{t('txFormTitle')}</h2>
               <p className="card-subtitle">
-                Enter payment parameters to extract numerical ML features & compute risk score
+                {t('txFormSub')}
               </p>
             </div>
             <Activity size={20} color="#2563eb" />
@@ -304,20 +309,26 @@ export function TransactionFraudPage() {
               Reset
             </button>
             <button type="submit" className="btn btn-primary" disabled={loading}>
-              <Play size={15} />
-              {loading ? 'Scoring Transaction...' : 'Analyze Risk with ML'}
+              <Play size={15} aria-hidden="true" />
+              {loading ? t('analyzingBtn') : t('analyzeRiskBtn')}
             </button>
           </div>
         </form>
 
         {/* Right: Prediction & SHAP Result */}
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }} aria-live="polite">
           <div className="card-header" style={{ marginBottom: 0 }}>
             <div>
-              <h2 className="card-title">ML Fraud Assessment</h2>
-              <p className="card-subtitle">Real-time prediction & feature attribution</p>
+              <h2 className="card-title">{t('mlAssessmentTitle')}</h2>
+              <p className="card-subtitle">Real-time prediction &amp; feature attribution</p>
             </div>
-            {result && <span className="badge badge-brand">{result.source}</span>}
+            {result && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <span className="badge badge-neutral mono">{result.latencyMs} ms</span>
+                <span className="badge badge-brand">{result.source}</span>
+                <SpeakAlertButton text={`Risk score ${result.riskScore} out of 100. ${result.recommendation}`} />
+              </div>
+            )}
           </div>
 
           {!result ? (

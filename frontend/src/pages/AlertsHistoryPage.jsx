@@ -12,13 +12,16 @@ import {
 } from 'chart.js';
 import { Line } from 'react-chartjs-2';
 import { useApp } from '../context/AppContext';
+import { useI18n } from '../context/I18nContext';
 import { RiskBadge, ShapFeatureList } from '../components/RiskVisuals';
+import { SpeakAlertButton } from '../components/LanguageAndA11yBar';
 import { getRiskTier } from '../services/fraudEngine';
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip, Legend);
 
 export function AlertsHistoryPage() {
   const { currentUser, transactions, alerts, updateAlertStatus } = useApp();
+  const { t } = useI18n();
   const [searchQuery, setSearchQuery] = useState('');
   const [riskFilter, setRiskFilter] = useState('all');
   const [selectedTx, setSelectedTx] = useState(transactions[0] || null);
@@ -68,7 +71,7 @@ export function AlertsHistoryPage() {
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div className="card-header" style={{ marginBottom: 0 }}>
             <div>
-              <h2 className="card-title">Personalized Fraud Alerts</h2>
+              <h2 className="card-title">{t('alertsTitle')}</h2>
               <p className="card-subtitle">
                 Explainable warnings tailored to {currentUser?.name}&apos;s historical behavior
               </p>
@@ -117,28 +120,31 @@ export function AlertsHistoryPage() {
                       ))}
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
                       <span className="badge badge-brand">Status: {alert.status}</span>
-                      {alert.status === 'Active' && (
-                        <div style={{ display: 'flex', gap: 8 }}>
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            onClick={() => updateAlertStatus(alert.id, 'Acknowledged')}
-                          >
-                            <Check size={14} />
-                            Mark Reviewed
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-danger btn-sm"
-                            onClick={() => updateAlertStatus(alert.id, 'Blocked Receiver')}
-                          >
-                            <ShieldBan size={14} />
-                            Block Receiver
-                          </button>
-                        </div>
-                      )}
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                        <SpeakAlertButton text={`${alert.title}. ${alert.summary}`} />
+                        {alert.status === 'Active' && (
+                          <>
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={() => updateAlertStatus(alert.id, 'Acknowledged')}
+                            >
+                              <Check size={14} aria-hidden="true" />
+                              {t('markReviewed')}
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-danger btn-sm"
+                              onClick={() => updateAlertStatus(alert.id, 'Blocked Receiver')}
+                            >
+                              <ShieldBan size={14} aria-hidden="true" />
+                              {t('blockReceiver')}
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </div>
                   </div>
                 );

@@ -6,6 +6,8 @@ import { analyzeQrOrUpi } from '../services/api';
 import { getRiskTier } from '../services/fraudEngine';
 import { RiskGauge } from '../components/RiskVisuals';
 import { useApp } from '../context/AppContext';
+import { useI18n } from '../context/I18nContext';
+import { SpeakAlertButton } from '../components/LanguageAndA11yBar';
 
 const SAMPLE_QRS = [
   {
@@ -24,6 +26,7 @@ const SAMPLE_QRS = [
 
 export function QrAnalyzerPage() {
   const { dynamicQrs } = useApp();
+  const { t } = useI18n();
   const [qrInput, setQrInput] = useState(SAMPLE_QRS[1].payload);
   const [previewDataUrl, setPreviewDataUrl] = useState('');
   const [decodeStatus, setDecodeStatus] = useState('');
@@ -114,7 +117,7 @@ export function QrAnalyzerPage() {
         <form className="card" onSubmit={handleAnalyze} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div className="card-header" style={{ marginBottom: 0 }}>
             <div>
-              <h2 className="card-title">QR Payload & VPA Inspector</h2>
+              <h2 className="card-title">{t('qrInspectorTitle')}</h2>
               <p className="card-subtitle">Upload a QR image or paste a upi://pay string or UPI ID</p>
             </div>
             <QrCode size={20} color="#7c3aed" />
@@ -178,20 +181,25 @@ export function QrAnalyzerPage() {
 
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
             <button type="submit" className="btn btn-primary" disabled={loading}>
-              <Search size={15} />
-              {loading ? 'Inspecting QR...' : 'Analyze QR & Receiver Risk'}
+              <Search size={15} aria-hidden="true" />
+              {loading ? 'Inspecting QR...' : t('analyzeQrBtn')}
             </button>
           </div>
         </form>
 
         {/* Right Output */}
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }} aria-live="polite">
           <div className="card-header" style={{ marginBottom: 0 }}>
             <div>
               <h2 className="card-title">QR Security Verdict</h2>
-              <p className="card-subtitle">Extracted payee metadata & spoofing diagnostics</p>
+              <p className="card-subtitle">Extracted payee metadata &amp; spoofing diagnostics</p>
             </div>
-            {result && <span className="badge badge-brand">{result.source}</span>}
+            {result && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <span className="badge badge-brand">{result.source}</span>
+                <SpeakAlertButton text={`QR Risk score ${result.riskScore}. ${result.recommendation}`} />
+              </div>
+            )}
           </div>
 
           {!result ? (

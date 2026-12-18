@@ -1,12 +1,22 @@
 import React from 'react';
 import { getRiskTier } from '../services/fraudEngine';
+import { useI18n } from '../context/I18nContext';
+
+function translateRiskLabel(t, rawLevel) {
+  if (rawLevel === 'Very High') return t('riskCritical');
+  if (rawLevel === 'High') return t('riskHigh');
+  if (rawLevel === 'Medium') return t('riskMedium');
+  return t('riskLow');
+}
 
 export function RiskBadge({ score, level }) {
+  const { t } = useI18n();
   const tier = getRiskTier(score ?? 0);
-  const label = level || tier.level;
+  const label = translateRiskLabel(t, level || tier.level);
   return (
     <span className={`badge ${tier.badgeClass} tabular`}>
       <span
+        aria-hidden="true"
         style={{
           width: 7,
           height: 7,
@@ -19,16 +29,24 @@ export function RiskBadge({ score, level }) {
   );
 }
 
-export function RiskGauge({ score = 0, subtitle = 'Composite Risk Score' }) {
+export function RiskGauge({ score = 0, subtitle }) {
+  const { t } = useI18n();
   const clamped = Math.max(0, Math.min(100, Number(score) || 0));
   const tier = getRiskTier(clamped);
   const radius = 56;
   const circumference = Math.PI * radius; // semi-circle arc
   const dashOffset = circumference * (1 - clamped / 100);
+  const localizedLevel = translateRiskLabel(t, tier.level);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '8px 0' }}>
-      <svg width="160" height="96" viewBox="0 0 160 96" aria-label={`Risk score ${clamped} out of 100`}>
+      <svg
+        width="160"
+        height="96"
+        viewBox="0 0 160 96"
+        role="img"
+        aria-label={`${localizedLevel} ${clamped} / 100`}
+      >
         <path
           d="M 24 82 A 56 56 0 0 1 136 82"
           fill="none"
@@ -58,10 +76,12 @@ export function RiskGauge({ score = 0, subtitle = 'Composite Risk Score' }) {
           {clamped}
         </text>
         <text x="80" y="86" textAnchor="middle" fontSize="11" fontWeight="600" fill={tier.color}>
-          {tier.level.toUpperCase()} RISK
+          {`${localizedLevel} ${t('riskSuffix')}`.toUpperCase()}
         </text>
       </svg>
-      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 2 }}>{subtitle}</div>
+      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 2 }}>
+        {subtitle || t('compositeRiskScore')}
+      </div>
     </div>
   );
 }
