@@ -50,45 +50,25 @@ class RiskRuleEngine:
             score += 10
             reasons.append("New beneficiary detected")
 
-        # Rule 4: Receiver reputation
-        if receiver_risk["reputation_status"] == "CONFIRMED_FRAUD_SIGNAL":
+        # Rule 4: Only validated evidence contributes direct risk points.
+        validated_reports = max(
+            int(receiver_risk.get("validated_reports", 0)),
+            int(intelligence.get("validated_reports", 0)),
+            int(receiver_risk.get("reputation_status") == "CONFIRMED_FRAUD_SIGNAL"),
+        )
+        if validated_reports:
             score += 60
-            reasons.append(
-                "Receiver has confirmed fraud signals"
-            )
-
-        elif receiver_risk["reputation_status"] == "SUSPICIOUS":
-            score += 40
-            reasons.append(
-                "Receiver flagged as suspicious"
-            )
-
-        # Rule 5: Communication intelligence
-        if intelligence.get("status") == "AVAILABLE":
-
-            validated_reports = intelligence.get(
-                "validated_reports", 0
-            )
-
-            reported_reports = intelligence.get(
-                "reported_reports", 0
-            )
-
-            if validated_reports > 0:
-                score += 50
+            if intelligence.get("validated_reports", 0) > 0:
                 reasons.append(
                     f"Communication module found "
-                    f"{validated_reports} validated fraud signals"
+                    f"{intelligence['validated_reports']} validated fraud signals"
                 )
+            else:
+                reasons.append("Receiver has confirmed fraud signals")
 
-            elif reported_reports > 0:
-                score += 20
-                reasons.append(
-                    f"Communication module found "
-                    f"{reported_reports} unvalidated suspicious reports"
-                )
-
-        elif intelligence.get("status") == "UNAVAILABLE":
+        # REPORTED and UNVERIFIED evidence are treated identically: neither
+        # contributes direct rule-score points before validation.
+        if intelligence.get("status") == "UNAVAILABLE":
             reasons.append(
                 "Fraud intelligence service unavailable; "
                 "receiver reputation could not be fully checked"

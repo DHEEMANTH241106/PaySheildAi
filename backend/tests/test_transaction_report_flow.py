@@ -34,7 +34,10 @@ def test_reported_signal_is_visible_but_cannot_be_promoted_to_high_by_ml_alone(a
     result = response.json()
     assert result["risk_score"] <= 59
     assert result["risk_level"] != "HIGH"
-    assert any("unvalidated suspicious reports" in reason for reason in result["reasons"])
+    assert not any(
+        "unvalidated suspicious reports" in reason.lower()
+        for reason in result["reasons"]
+    )
 
     db = session_factory()
     try:

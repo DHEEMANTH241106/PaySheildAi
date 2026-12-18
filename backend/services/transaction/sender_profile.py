@@ -2,7 +2,8 @@
 
 from sqlalchemy.orm import Session
 
-from database.tables import Transaction, User, ReceiverRiskProfile
+from database.tables import Transaction, User
+from services.fraud_intelligence import FraudIntelligenceService
 from services.transaction.config import logger
 
 
@@ -64,40 +65,11 @@ class SenderProfileService:
 
 class ReceiverProfileService:
 
+    def __init__(self):
+        self.fraud_intelligence_service = FraudIntelligenceService()
+
     def get_receiver_risk(self, db: Session, receiver_upi_id: str):
         logger.info(f"Retrieving risk profile for receiver: {receiver_upi_id}")
-
-        profile = (
-            db.query(ReceiverRiskProfile)
-            .filter(
-                ReceiverRiskProfile.receiver_upi_id == receiver_upi_id
-            )
-            .first()
+        return self.fraud_intelligence_service.get_receiver_risk(
+            db, receiver_upi_id
         )
-
-        if profile is None:
-            return {
-                "receiver_upi_id": receiver_upi_id,
-                "reputation_status": "NO_KNOWN_ADVERSE_EVIDENCE",
-                "fraud_report_count": 0,
-                "validated_reports": 0,
-                "risk_score": 0.0
-            }
-
-        total_reports = profile.total_reports or 0
-        validated_reports = profile.validated_reports or 0
-
-        if validated_reports > 0:
-            reputation_status = "CONFIRMED_FRAUD_SIGNAL"
-        elif total_reports > 0:
-            reputation_status = "SUSPICIOUS"
-        else:
-            reputation_status = "NO_KNOWN_ADVERSE_EVIDENCE"
-
-        return {
-            "receiver_upi_id": receiver_upi_id,
-            "reputation_status": reputation_status,
-            "fraud_report_count": total_reports,
-            "validated_reports": validated_reports,
-            "risk_score": float(profile.risk_score or 0.0)
-        }

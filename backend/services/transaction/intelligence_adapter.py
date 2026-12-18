@@ -1,5 +1,7 @@
 from sqlalchemy.orm import Session
+
 from services.fraud_intelligence import FraudIntelligenceService
+from services.transaction.config import logger
 
 
 class IntelligenceAdapter:

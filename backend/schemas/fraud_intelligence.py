@@ -2,6 +2,8 @@ from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator
 
+EvidenceStatus = Literal["UNVERIFIED", "REPORTED", "VALIDATED", "REJECTED"]
+
 
 class FraudIndicator(BaseModel):
     indicator_type: Literal["UPI", "URL"]
@@ -31,7 +33,7 @@ class FraudIntelligenceSignal(BaseModel):
     indicator_value: str
     risk_score: float
     risk_level: Optional[str] = None
-    evidence_status: str
+    evidence_status: EvidenceStatus
 
 
 class FraudIntelligenceResult(BaseModel):

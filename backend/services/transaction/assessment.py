@@ -73,7 +73,7 @@ class RiskAssessmentService:
                     )
                 else:
                     weak_evidence = (
-                        intelligence.get("reported_reports", 0) > 0
+                        intelligence.get("unverified_reports", 0) > 0
                         or receiver_risk["reputation_status"] == "SUSPICIOUS"
                         or rule_result["score"] >= 30
                     )

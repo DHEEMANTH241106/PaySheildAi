@@ -122,7 +122,7 @@ def test_unverified_report_cannot_turn_high_ml_score_into_high_risk():
         {"predict": lambda self, features: {"model_loaded": True, "probability": 0.99}},
     )()
     intelligence = _intelligence()
-    intelligence["reported_reports"] = 1
+    intelligence["unverified_reports"] = 1
 
     result = service.assess(
         _sender_profile(),
