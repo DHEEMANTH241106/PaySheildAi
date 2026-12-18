@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { ApiSettingsModal } from './ApiSettingsModal';
+import { MobileAccessModal } from './MobileAccessModal';
 
 const PAGE_TITLES = {
   '/': { title: 'PayShield Mobile', subtitle: 'UPI fraud posture & 30-day behavioral summary' },
@@ -48,6 +49,7 @@ export function AppLayout() {
   const { currentUser, logoutUser, alerts, backendStatus, refreshHealth } = useApp();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [apiModalOpen, setApiModalOpen] = useState(false);
+  const [mobileModalOpen, setMobileModalOpen] = useState(false);
   const [phonePreview, setPhonePreview] = useState(false);
   const [installPrompt, setInstallPrompt] = useState(null);
   const location = useLocation();
@@ -247,6 +249,16 @@ export function AppLayout() {
             <button
               type="button"
               className="btn btn-secondary btn-sm"
+              onClick={() => setMobileModalOpen(true)}
+              title="Scan QR to open on phone"
+            >
+              <QrCode size={14} />
+              {!phonePreview && <span>Phone QR</span>}
+            </button>
+
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
               onClick={() => setApiModalOpen(true)}
               title="Configure FastAPI backend URL & mode"
             >
@@ -321,6 +333,11 @@ export function AppLayout() {
         open={apiModalOpen}
         onClose={() => setApiModalOpen(false)}
         onSaved={refreshHealth}
+      />
+
+      <MobileAccessModal
+        open={mobileModalOpen}
+        onClose={() => setMobileModalOpen(false)}
       />
     </div>
   );

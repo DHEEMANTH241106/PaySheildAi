@@ -8,10 +8,18 @@ import {
 
 const DEFAULT_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
 
+function isLocalHostname() {
+  if (typeof window === 'undefined') return true;
+  const host = window.location.hostname;
+  return host === 'localhost' || host === '127.0.0.1' || host === '::1';
+}
+
 export function getApiConfig() {
-  const savedUrl = localStorage.getItem('payshield_api_url') || DEFAULT_BASE_URL;
+  const storedUrl = localStorage.getItem('payshield_api_url');
+  const savedUrl = storedUrl || DEFAULT_BASE_URL;
   const savedMode = localStorage.getItem('payshield_api_mode') || 'auto'; // 'auto' | 'live' | 'demo'
-  return { baseUrl: savedUrl.replace(/\/$/, ''), mode: savedMode };
+  const hasCustomUrl = Boolean(storedUrl && storedUrl.trim() && !storedUrl.includes('localhost:8000'));
+  return { baseUrl: savedUrl.replace(/\/$/, ''), mode: savedMode, hasCustomUrl };
 }
 
 export function saveApiConfig({ baseUrl, mode }) {
@@ -20,9 +28,14 @@ export function saveApiConfig({ baseUrl, mode }) {
 }
 
 async function callBackend(path, options = {}) {
-  const { baseUrl, mode } = getApiConfig();
+  const { baseUrl, mode, hasCustomUrl } = getApiConfig();
   if (mode === 'demo') {
     throw new Error('DEMO_MODE_FORCED');
+  }
+  // When opened on mobile via HTTPS/public URL without a custom public backend URL,
+  // avoid waiting 3.5s on unreachable/mixed-content localhost:8000.
+  if (mode === 'auto' && !isLocalHostname() && !hasCustomUrl && baseUrl.includes('localhost')) {
+    throw new Error('MOBILE_INSTANT_DEMO');
   }
 
   const controller = new AbortController();

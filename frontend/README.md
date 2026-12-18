@@ -48,8 +48,13 @@ npm run preview
 ```
 Open the `http://localhost:...` URL in **Chrome** or **Edge** and click **Install App** in the top bar (or the install icon in the browser's address bar).
 
-### Option 3: Preview on Phone Over Local Wi-Fi
+### Option 3: Access on Phone Without Same Wi-Fi (Public HTTPS Tunnel)
+`vite.config.js` is pre-configured with `host: true` and `allowedHosts: true`, and `src/services/api.js` automatically skips `localhost:8000` when accessed from a public URL so mobile actions respond instantly:
 ```bash
-npm run dev -- --host
+# Terminal 1
+npm run dev
+
+# Terminal 2 (creates a public https://... URL reachable from mobile 4G/5G)
+ssh -R 80:localhost:5173 nokey@localhost.run
 ```
-Open the printed `http://<your-lan-ip>:5173` URL on your phone's browser on the same Wi-Fi network. *(Note: full offline PWA install requires HTTPS via Option 1.)*
+Then open the printed `https://...` link on your phone (or click **Phone QR** in the top bar and scan the QR code).
