@@ -29,7 +29,7 @@ export function MerchantDynamicQrPage() {
   const [merchantUpi, setMerchantUpi] = useState(currentUser?.upiId || 'merchant@ybl');
   const [amount, setAmount] = useState('50');
   const [note, setNote] = useState('Shop Counter Bill');
-  const [ttlSeconds, setTtlSeconds] = useState(300);
+  const [ttlSeconds, setTtlSeconds] = useState(60);
 
   const [activeQrId, setActiveQrId] = useState(dynamicQrs[0]?.id || null);
   const [qrImageUrl, setQrImageUrl] = useState('');
@@ -302,9 +302,9 @@ export function MerchantDynamicQrPage() {
                 value={ttlSeconds}
                 onChange={(e) => setTtlSeconds(Number(e.target.value))}
               >
+                <option value={60}>1 Minute</option>
                 <option value={120}>2 Minutes</option>
                 <option value={300}>5 Minutes</option>
-                <option value={600}>10 Minutes</option>
               </select>
             </div>
           </div>

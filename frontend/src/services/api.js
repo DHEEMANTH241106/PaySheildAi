@@ -176,7 +176,7 @@ export async function analyzeQrOrUpi(payload, dynamicQrs = []) {
   }
 }
 
-export async function createDynamicMerchantQr({ merchantName, merchantUpi, amount, note, ttlSeconds }) {
+export async function createDynamicMerchantQr({ merchantName, merchantUpi, amount, note, ttlSeconds = 60 }) {
   const fixedAmount = Number(amount);
   const qrId = `PSQR-${Math.floor(100000 + Math.random() * 899999)}`;
   const cleanNote = (note || 'Shop Payment').trim();
