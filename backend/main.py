@@ -2,7 +2,7 @@
 import merchant_protection.models
 
 from pathlib import Path
-from database.connection import engine, Base
+from database.connection import initialize_database
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
@@ -19,7 +19,7 @@ app = FastAPI(
     version="1.0.0"
 )
 
-Base.metadata.create_all(bind=engine)
+initialize_database()
 
 app.add_middleware(
     CORSMiddleware,

@@ -1,5 +1,15 @@
 ###USERS Table
-from sqlalchemy import Column, Integer, String, DateTime, Boolean, Float, ForeignKey, Text
+from sqlalchemy import (
+    Boolean,
+    Column,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+)
 from sqlalchemy.sql import func
 
 from database.connection import Base
@@ -62,6 +72,14 @@ class ReceiverRiskProfile(Base):
 ###Communication Flags table
 class CommunicationFlag(Base):
     __tablename__ = "communication_flags"
+    __table_args__ = (
+        Index(
+            "uq_communication_flags_analysis_indicator",
+            "analysis_id",
+            "indicator_key",
+            unique=True,
+        ),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
 
@@ -70,6 +88,10 @@ class CommunicationFlag(Base):
     suspicious_upi_id = Column(String(150), index=True)
 
     suspicious_url = Column(Text, nullable=True)
+
+    analysis_id = Column(String(64), nullable=True)
+
+    indicator_key = Column(String(64), nullable=True)
 
     risk_score = Column(Float, default=0)
 
