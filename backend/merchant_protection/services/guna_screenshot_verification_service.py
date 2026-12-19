@@ -195,18 +195,26 @@ def verify_payment_screenshot(
     if image_security.get("flagged_for_review"):
         result["verification_status"] = "FLAGGED_FOR_REVIEW"
         result["message"] = "Image security checks flagged this screenshot for manual review."
+        result["risk_score"] = max(image_security["risk_score"], 75)
+        result["risk_level"] = "HIGH"
 
     elif mismatches:
         result["verification_status"] = "MISMATCH"
         result["message"] = "One or more screenshot details do not match the trusted payment record."
+        result["risk_score"] = max(image_security["risk_score"], 80)
+        result["risk_level"] = "HIGH"
 
     elif trusted_status == "PENDING":
         result["verification_status"] = "PENDING"
         result["message"] = "The matching trusted payment record is still pending."
+        result["risk_score"] = max(image_security["risk_score"], 40)
+        result["risk_level"] = "MEDIUM"
 
     elif trusted_status != "SUCCESS":
         result["verification_status"] = "MISMATCH"
         result["message"] = "The trusted payment record is not successful."
+        result["risk_score"] = max(image_security["risk_score"], 80)
+        result["risk_level"] = "HIGH"
 
     else:
         result["verification_status"] = "MATCHED_TO_RECORD"
@@ -214,11 +222,8 @@ def verify_payment_screenshot(
             "Screenshot details match the server-side payment record. "
             "This does not independently confirm bank settlement."
         )
-
-    result["trusted_payment_status"] = trusted_status
-    result["image_security_disclaimer"] = image_security.get("disclaimer")
-    result["risk_score"] = image_security["risk_score"]
-    result["risk_level"] = image_security["risk_level"]
+        result["risk_score"] = image_security["risk_score"]
+        result["risk_level"] = image_security["risk_level"]
     result["recommended_action"] = STATUS_ACTIONS[result["verification_status"]]
     if not result["reasons"]:
         result["reasons"] = [

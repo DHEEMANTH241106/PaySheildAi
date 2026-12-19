@@ -24,15 +24,20 @@ class SenderProfileService:
         normalized_sender_id = str(sender_id).strip()
         logger.info(f"Retrieving profile for sender: {normalized_sender_id}")
 
+        user = None
         try:
             user_id = int(normalized_sender_id)
+            user = db.query(User).filter(User.id == user_id).first()
         except ValueError:
-            return self._no_history_profile(normalized_sender_id)
+            pass
 
-        user = db.query(User).filter(User.id == user_id).first()
+        if user is None:
+            user = db.query(User).filter(User.upi_id == normalized_sender_id).first()
 
         if user is None:
             return self._no_history_profile(normalized_sender_id)
+
+        user_id = user.id
 
         transactions = (
             db.query(Transaction)

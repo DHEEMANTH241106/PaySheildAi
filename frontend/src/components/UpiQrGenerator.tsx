@@ -101,7 +101,8 @@ export function UpiQrGenerator({
       return;
     }
     const update = () => {
-      const remaining = Math.max(0, Math.ceil((new Date(session.expires_at).getTime() - Date.now()) / 1000));
+      const expiresTime = Date.parse(session.expires_at);
+      const remaining = Number.isNaN(expiresTime) ? 0 : Math.max(0, Math.ceil((expiresTime - Date.now()) / 1000));
       setRemainingSeconds(remaining);
       if (remaining === 0) setSession((current) => current ? { ...current, payment_status: 'EXPIRED' } : current);
     };
