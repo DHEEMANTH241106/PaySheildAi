@@ -1,4 +1,4 @@
-﻿import os
+import os
 import re
 import shutil
 from pathlib import Path
@@ -64,6 +64,7 @@ def preprocess_image_for_ocr(image: np.ndarray, use_threshold: bool = False) -> 
 def extract_text_from_image(image_path: str) -> str:
     """
     Extract text from a payment screenshot using OpenCV preprocessing and Tesseract OCR.
+    Includes Otsu and adaptive-threshold fallbacks for camera-captured or unevenly lit images.
     """
     path = Path(image_path)
     if not path.exists():
@@ -78,7 +79,7 @@ def extract_text_from_image(image_path: str) -> str:
         primary_img, config="--oem 3 --psm 6"
     ).strip()
 
-    # Fallback to Otsu thresholded pass if primary pass produced very sparse text
+    # Fallback 1: Otsu thresholded pass if primary pass produced sparse text
     if len(extracted_text) < 25:
         fallback_img = preprocess_image_for_ocr(image, use_threshold=True)
         fallback_text = pytesseract.image_to_string(
@@ -86,6 +87,28 @@ def extract_text_from_image(image_path: str) -> str:
         ).strip()
         if len(fallback_text) > len(extracted_text):
             extracted_text = fallback_text
+
+    # Fallback 2: CLAHE + adaptive threshold for camera photos of screens (glare / uneven lighting)
+    has_core_markers = bool(
+        re.search(r"@", extracted_text)
+        and re.search(r"(?:₹|rs\.?|inr)\s*[0-9]", extracted_text, re.IGNORECASE)
+    )
+    if not has_core_markers or len(extracted_text) < 40:
+        gray = preprocess_image_for_ocr(image, use_threshold=False)
+        clahe = cv2.createCLAHE(clipLimit=2.5, tileGridSize=(8, 8))
+        enhanced = clahe.apply(gray)
+        adaptive = cv2.adaptiveThreshold(
+            enhanced, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY, 31, 11
+        )
+        adaptive_text = pytesseract.image_to_string(
+            adaptive, config="--oem 3 --psm 6"
+        ).strip()
+        adaptive_has_markers = bool(
+            re.search(r"@", adaptive_text)
+            and re.search(r"(?:₹|rs\.?|inr)\s*[0-9]", adaptive_text, re.IGNORECASE)
+        )
+        if adaptive_has_markers and (not has_core_markers or len(adaptive_text) > len(extracted_text)):
+            extracted_text = adaptive_text
 
     return extracted_text
 
@@ -96,13 +119,13 @@ def _extract_amount(lines: List[str], full_text: str) -> Optional[float]:
     Prioritizes explicit currency symbols and the 'Paid to' / 'Amount' section,
     avoiding common footer text like 'up to 10,000'.
     """
-    # 1. Explicit currency marker (â‚¹, Rs, INR) outside promotional footer lines
+    # 1. Explicit currency marker (₹, Rs, INR) outside promotional footer lines
     for line in lines:
         lower = line.lower()
         if "up to" in lower or "limit" in lower:
             continue
         match = re.search(
-            r"(?:â‚¹|rs\.?|inr)\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)",
+            r"(?:₹|rs\.?|inr)\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)",
             line,
             re.IGNORECASE,
         )
@@ -121,7 +144,7 @@ def _extract_amount(lines: List[str], full_text: str) -> Optional[float]:
                     continue
                 # Match trailing or standalone amount like 'TEJA SAI 50', 'GUNDU NAGA ~30', '500.00'
                 match = re.search(
-                    r"(?:^|\s)[~â‚¹]?\s*([0-9]{1,6}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)\s*$",
+                    r"(?:^|\s)[~₹]?\s*([0-9]{1,6}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)\s*$",
                     candidate_line,
                 )
                 if match:
@@ -138,7 +161,7 @@ def _extract_amount(lines: List[str], full_text: str) -> Optional[float]:
             window = lines[idx + 1 : min(idx + 3, len(lines))]
             for candidate_line in window:
                 match = re.search(
-                    r"(?:â‚¹|rs\.?|inr)\s*([0-9]+(?:\.[0-9]{1,2})?)",
+                    r"(?:₹|rs\.?|inr)\s*([0-9]+(?:\.[0-9]{1,2})?)",
                     candidate_line,
                     re.IGNORECASE,
                 )
@@ -172,7 +195,7 @@ def _extract_receiver_upi(lines: List[str], full_text: str) -> Optional[str]:
     def _score(upi: str) -> int:
         handle = upi.split("@", 1)[0]
         score = 0
-        if not re.match(r"^[eEâ€¢*]{4,}", handle):
+        if not re.match(r"^[eE•*]{4,}", handle):
             score += 10
         if "xxxxxx" in handle.lower():
             score += 5

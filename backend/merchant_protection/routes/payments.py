@@ -147,44 +147,50 @@ async def verify_screenshot_without_order(
         from merchant_protection.models import ScreenshotVerificationRecord
         import hashlib, json
         image_hash = hashlib.sha256(temp_path.read_bytes()).hexdigest()
-        duplicate = db.query(ScreenshotVerificationRecord).filter_by(
+        tx_ref = result.get("transaction_reference")
+        duplicate_image = db.query(ScreenshotVerificationRecord).filter_by(
             merchant_id=merchant.merchant_id,
             image_sha256=image_hash,
         ).first()
-        if duplicate:
-            result["verification_status"] = "SUSPICIOUS"
-            result["reasons"] = list(result.get("reasons", [])) + [
-                "This screenshot image has already been submitted and may be reused."
-            ]
-            result["recommended_action"] = "REVIEW_DUPLICATE_SCREENSHOT"
+        duplicate_ref = (
+            db.query(ScreenshotVerificationRecord)
+            .filter_by(
+                merchant_id=merchant.merchant_id,
+                transaction_reference=tx_ref,
+            )
+            .first()
+            if tx_ref
+            else None
+        )
+        if (duplicate_image or duplicate_ref) and result["verification_status"] == "MATCHED_TO_RECORD":
+            result["verification_status"] = "DUPLICATE_REFERENCE"
+            if duplicate_ref:
+                result["reasons"] = list(result.get("reasons", [])) + [
+                    f"Transaction reference {tx_ref} has already been submitted in a previous screenshot check."
+                ]
+            if duplicate_image:
+                result["reasons"] = list(result.get("reasons", [])) + [
+                    "This screenshot image has already been submitted and may be reused."
+                ]
+            result["payment_verification_risk"] = {"risk_score": 85.0, "risk_level": "HIGH"}
+            result["risk_score"] = max(float(result.get("risk_score") or 0), 85.0)
+            result["risk_level"] = "HIGH"
+            result["recommended_action"] = "REVIEW_DUPLICATE_REFERENCE"
             result["payment_confirmation_status"] = "UNAVAILABLE"
 
         db.add(ScreenshotVerificationRecord(
             verification_id=__import__("uuid").uuid4().hex,
             merchant_id=merchant.merchant_id,
-            transaction_reference=result.get("transaction_reference"),
+            transaction_reference=tx_ref,
             utr=result.get("extracted_fields", {}).get("utr"),
             image_sha256=image_hash,
             verification_status=result["verification_status"],
-            risk_score=result.get("risk_score"),
+            risk_score=int(round(float(result.get("risk_score") or 0))),
             reasons=json.dumps(result.get("reasons", [])),
         ))
         db.commit()
 
-        if result["verification_status"] == "MATCHED_TO_RECORD":
-            result["verification_status"] = "VERIFIED"
-        elif result.get("trusted_payment_status") == "FAILED":
-            result["verification_status"] = "FAILED"
-        elif result["verification_status"] == "MISMATCH":
-            result["verification_status"] = "SUSPICIOUS"
-        elif result["verification_status"] == "NOT_FOUND":
-            result["verification_status"] = "UNVERIFIED"
-        elif result["verification_status"] == "PENDING":
-            result["verification_status"] = "PENDING"
-        elif result["verification_status"] == "INCOMPLETE":
-            result["verification_status"] = "UNVERIFIED"
-        elif result["verification_status"] == "FLAGGED_FOR_REVIEW":
-            result["verification_status"] = "SUSPICIOUS"
+        # Never treat a screenshot alone as confirmation of successful payment.
         return result
     except HTTPException:
         raise

@@ -1,4 +1,4 @@
-﻿
+
 from services.transaction.config import logger
 
 
@@ -14,7 +14,8 @@ class RiskRuleEngine:
         logger.info("Evaluating risk rules")
 
         reasons = []
-        score = 0
+        sender_score = 0
+        receiver_score = 0
 
         # Rule 1: Amount deviation
         avg_amount = sender_profile.get("avg_amount", 0)
@@ -27,7 +28,7 @@ class RiskRuleEngine:
             and avg_amount > 0
             and transaction["amount"] > avg_amount * 5
         ):
-            score += 20
+            sender_score += 20
             reasons.append(
                 "Amount is unusually high for this sender"
             )
@@ -37,27 +38,34 @@ class RiskRuleEngine:
             )
         if history_count < 3:
             if transaction["amount"] >= 500000:
-                score += 25
+                sender_score += 25
                 reasons.append("Very high-value transaction with limited sender history")
             elif transaction["amount"] >= 100000:
-                score += 15
+                sender_score += 15
                 reasons.append("High-value transaction with limited sender history")
             elif transaction["amount"] >= 50000:
-                score += 8
+                sender_score += 8
                 reasons.append("Elevated transaction amount with limited sender history")
 
         # Rule 2: Transaction velocity
-        if sender_profile.get("recent_velocity", 0) > 10:
-            score += 15
+        recent_velocity = sender_profile.get("recent_velocity", 0)
+        if recent_velocity > 15:
+            sender_score += 30
+            reasons.append(
+                "Severe transaction velocity burst detected"
+            )
+        elif recent_velocity > 10:
+            sender_score += 15
             reasons.append(
                 "High transaction velocity detected"
             )
 
         # Rule 3: New beneficiary
-        if transaction["receiver_upi_id"] not in sender_profile.get(
-            "known_receivers", []
-        ):
-            score += 10
+        known_receivers = {
+            r.strip().lower() for r in sender_profile.get("known_receivers", [])
+        }
+        if transaction["receiver_upi_id"].strip().lower() not in known_receivers:
+            receiver_score += 10
             reasons.append("New beneficiary detected")
 
         # Rule 4: Only validated evidence contributes direct risk points.
@@ -67,7 +75,9 @@ class RiskRuleEngine:
             int(receiver_risk.get("reputation_status") == "CONFIRMED_FRAUD_SIGNAL"),
         )
         if validated_reports:
-            score += 60
+            receiver_score += 60
+            if validated_reports >= 2:
+                receiver_score += 15
             if intelligence.get("validated_reports", 0) > 0:
                 reasons.append(
                     f"Communication module found "
@@ -84,7 +94,10 @@ class RiskRuleEngine:
                 "receiver reputation could not be fully checked"
             )
 
+        total_score = min(sender_score + receiver_score, 100)
         return {
-            "score": min(score, 100),
-            "reasons": reasons
+            "score": total_score,
+            "sender_score": min(sender_score, 100),
+            "receiver_score": min(receiver_score, 100),
+            "reasons": reasons,
         }

@@ -135,8 +135,11 @@ def _compute_noise_inconsistency(image: np.ndarray) -> float:
         return 0.0
 
     arr = np.array(block_stds, dtype=np.float32)
-    median_std = float(np.percentile(arr, 50))
-    return round(float(np.max(arr)) / (median_std + 0.5), 2)
+    non_zero = arr[arr > 0.5]
+    if non_zero.size < 2:
+        return 0.0
+    median_std = float(np.percentile(non_zero, 50))
+    return round(float(np.max(arr)) / (median_std + 2.0), 2)
 
 
 def analyze_image_security(image_path: str) -> Dict[str, Any]:
@@ -172,7 +175,7 @@ def analyze_image_security(image_path: str) -> Dict[str, Any]:
 
     # 2. Error Level Analysis (ELA) spatial anomaly check
     ela = _compute_ela_metrics(image)
-    if ela["ela95_ratio"] >= 20.0:
+    if ela["ela95_ratio"] >= 20.0 and ela["ela95_max_tile"] >= 6.0:
         risk_score += 30.0
         indicators.append(
             {
@@ -182,7 +185,7 @@ def analyze_image_security(image_path: str) -> Dict[str, Any]:
                 "metric": ela["ela95_ratio"],
             }
         )
-    elif ela["ela95_ratio"] >= 18.0:
+    elif ela["ela95_ratio"] >= 18.0 and ela["ela95_max_tile"] >= 4.5:
         risk_score += 15.0
         indicators.append(
             {

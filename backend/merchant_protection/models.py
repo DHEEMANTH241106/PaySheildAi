@@ -1,4 +1,4 @@
-﻿"""Database tables for the standalone Merchant Protection module."""
+"""Database tables for the standalone Merchant Protection module."""
 from datetime import datetime, timezone
 
 from sqlalchemy import (
@@ -165,9 +165,27 @@ class QrPaymentSession(Base):
     received_amount_paise = Column(Integer, nullable=True)
     payment_timestamp = Column(DateTime(timezone=True), nullable=True)
     verification_status = Column(String(32), nullable=True)
+    confirmation_method = Column(String(32), nullable=True)
+    notification_evidence_status = Column(String(40), nullable=True)
+    expiry_reason = Column(String(40), nullable=True)
     created_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
     expires_at = Column(DateTime(timezone=True), nullable=False)
     updated_at = Column(DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now)
+
+
+class QrSessionAuditLog(Base):
+    __tablename__ = "merchant_qr_session_audit_logs"
+    __table_args__ = (
+        Index("ix_qr_audit_session_created", "session_id", "created_at"),
+    )
+
+    log_id = Column(String(36), primary_key=True)
+    session_id = Column(String(36), ForeignKey("merchant_qr_payment_sessions.session_id"), nullable=False, index=True)
+    merchant_id = Column(String(36), ForeignKey("merchant_protection_merchants.merchant_id"), nullable=False)
+    event_type = Column(String(32), nullable=False)
+    confirmation_method = Column(String(32), nullable=True)
+    detail = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
 
 
 class ScreenshotVerificationRecord(Base):

@@ -165,7 +165,8 @@ class QrSessionCreate(BaseModel):
     order_reference: Optional[str] = Field(default=None, max_length=100)
     transaction_reference: Optional[str] = Field(default=None, max_length=100)
     description: Optional[str] = Field(default=None, max_length=2000)
-    validity_minutes: int = Field(default=10, ge=1, le=1440)
+    validity_minutes: int = Field(default=5, ge=1, le=1440)
+    validity_seconds: Optional[int] = Field(default=None, ge=30, le=86340)
     currency: str = Field(default="INR", min_length=3, max_length=3)
 
     @field_validator("merchant_upi_id")
@@ -192,8 +193,15 @@ class QrSessionRead(BaseModel):
     received_amount_paise: Optional[int]
     payment_timestamp: Optional[datetime]
     verification_status: Optional[str]
+    confirmation_method: Optional[str] = None
+    notification_evidence_status: Optional[str] = None
+    expiry_reason: Optional[str] = None
     created_at: datetime
     expires_at: datetime
+
+
+class QrNotificationVerifyRequest(BaseModel):
+    notification_text: str = Field(min_length=5, max_length=2000)
 
 
 class TransactionRead(BaseModel):

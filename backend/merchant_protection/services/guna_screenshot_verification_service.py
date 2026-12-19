@@ -1,6 +1,9 @@
-﻿from datetime import datetime, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 
+import cv2
+import joblib
+import pandas as pd
 from sqlalchemy.orm import Session
 
 from merchant_protection.models import PaymentRecord
@@ -12,14 +15,145 @@ from merchant_protection.services.guna_image_security_service import (
     analyze_image_security,
 )
 
+_ARTIFACT_DIR = Path(__file__).resolve().parents[2] / "ml" / "screenshot" / "artifacts"
+_SCREENSHOT_MODEL = None
+_SCREENSHOT_FEATURES = None
+
+
+def _load_screenshot_model():
+    global _SCREENSHOT_MODEL, _SCREENSHOT_FEATURES
+    if _SCREENSHOT_MODEL is not None:
+        return _SCREENSHOT_MODEL, _SCREENSHOT_FEATURES
+    model_path = _ARTIFACT_DIR / "screenshot_risk_model.pkl"
+    feat_path = _ARTIFACT_DIR / "feature_names.pkl"
+    if model_path.exists() and feat_path.exists():
+        try:
+            _SCREENSHOT_MODEL = joblib.load(model_path)
+            _SCREENSHOT_FEATURES = joblib.load(feat_path)
+        except Exception:
+            _SCREENSHOT_MODEL = None
+            _SCREENSHOT_FEATURES = None
+    return _SCREENSHOT_MODEL, _SCREENSHOT_FEATURES
+
+
+def _predict_screenshot_ml(
+    image_path: Path | None,
+    ocr_result: dict | None,
+    fields: dict,
+    missing_fields: list,
+    record,
+    mismatches: list,
+    image_security: dict,
+) -> dict:
+    model, feature_names = _load_screenshot_model()
+    if model is None or not feature_names:
+        return {"model_loaded": False}
+
+    metrics = image_security.get("metrics", {})
+    res_str = str(metrics.get("resolution", "0x0"))
+    w, h = (int(x) for x in res_str.split("x")) if "x" in res_str else (0, 0)
+    blur_var = 0.0
+    if image_path and Path(image_path).exists():
+        img = cv2.imread(str(image_path), cv2.IMREAD_GRAYSCALE)
+        if img is not None:
+            blur_var = float(cv2.Laplacian(img, cv2.CV_64F).var())
+
+    trusted_status = str(record.payment_status).strip().upper() if record is not None else ""
+    feature_row = {
+        "ocr_success": int(bool(ocr_result and ocr_result.get("success"))),
+        "missing_field_count": len(missing_fields),
+        "has_amount": int(fields.get("amount") is not None),
+        "has_receiver": int(bool(fields.get("receiver_upi_id"))),
+        "has_reference": int(bool(fields.get("transaction_id"))),
+        "has_status": int(bool(fields.get("payment_status"))),
+        "trusted_record_found": int(record is not None),
+        "amount_mismatch": int("amount" in mismatches),
+        "receiver_mismatch": int("receiver_upi_id" in mismatches),
+        "status_mismatch": int("payment_status" in mismatches),
+        "trusted_status_failed": int(trusted_status == "FAILED"),
+        "trusted_status_pending": int(trusted_status == "PENDING"),
+        "ela95_ratio": float(metrics.get("ela95_ratio", 0.0)),
+        "ela95_max_tile": float(metrics.get("ela95_max_tile", 0.0)),
+        "noise_ratio": float(metrics.get("noise_ratio", 0.0)),
+        "box_seams": int(metrics.get("suspicious_box_corners", 0)),
+        "editing_software_hit": int(bool(metrics.get("editing_software_detected"))),
+        "low_resolution": int(w < 320 or h < 400),
+        "blur_variance": round(blur_var, 2),
+    }
+    try:
+        df = pd.DataFrame([{k: feature_row.get(k, 0) for k in feature_names}])
+        probs = model.predict_proba(df)[0]
+        classes = list(model.classes_)
+        p_low = float(probs[classes.index(0)]) if 0 in classes else 0.0
+        p_med = float(probs[classes.index(1)]) if 1 in classes else 0.0
+        p_high = float(probs[classes.index(2)]) if 2 in classes else 0.0
+        ml_score = round(p_med * 45.0 + p_high * 90.0, 2)
+        pred_idx = int(classes[int(probs.argmax())])
+        pred_label = ["LOW", "MEDIUM", "HIGH"][pred_idx]
+        return {
+            "model_loaded": True,
+            "predicted_category": pred_label,
+            "ml_score": ml_score,
+            "probabilities": {
+                "LOW": round(p_low, 4),
+                "MEDIUM": round(p_med, 4),
+                "HIGH": round(p_high, 4),
+            },
+        }
+    except Exception:
+        return {"model_loaded": False}
+
 STATUS_ACTIONS = {
     "INCOMPLETE": "UPLOAD_A_CLEARER_SCREENSHOT",
     "NOT_FOUND": "CHECK_THE_PAYMENT_WITH_YOUR_PROVIDER",
     "FLAGGED_FOR_REVIEW": "REVIEW_MANUALLY_AND_CHECK_THE_TRUSTED_RECORD",
     "MISMATCH": "DO_NOT_ACCEPT_AS_PAID_UNTIL_VERIFIED",
+    "FAILED": "DO_NOT_ACCEPT_FAILED_PAYMENT",
     "PENDING": "CHECK_THE_TRUSTED_PAYMENT_STATUS",
+    "DUPLICATE_REFERENCE": "REVIEW_DUPLICATE_REFERENCE",
     "MATCHED_TO_RECORD": "MATCHED_TO_DEMO_RECORD_NOT_BANK_SETTLEMENT",
 }
+
+
+def _risk_level_from_score(score: float) -> str:
+    if score >= 80.0:
+        return "CRITICAL"
+    if score >= 60.0:
+        return "HIGH"
+    if score >= 30.0:
+        return "MEDIUM"
+    return "LOW"
+
+
+def _compute_payment_verification_risk(
+    status: str,
+    mismatches: list[str] | None = None,
+) -> dict:
+    mismatches = mismatches or []
+    if status == "MATCHED_TO_RECORD":
+        score = 10.0
+    elif status == "INCOMPLETE":
+        # Missing fields or OCR failure is uncertainty (MEDIUM), never proof of fraud.
+        score = 35.0
+    elif status == "PENDING":
+        score = 45.0
+    elif status == "NOT_FOUND":
+        score = 50.0
+    elif status == "FAILED":
+        score = 75.0
+    elif status == "MISMATCH":
+        score = min(95.0, 65.0 + 15.0 * len(mismatches))
+    elif status == "DUPLICATE_REFERENCE":
+        score = 85.0
+    elif status == "FLAGGED_FOR_REVIEW":
+        score = 45.0
+    else:
+        score = 35.0
+
+    return {
+        "risk_score": score,
+        "risk_level": _risk_level_from_score(score),
+    }
 
 
 def _parse_amount(value):
@@ -96,6 +230,12 @@ def verify_payment_screenshot(
     missing_fields = (ocr_result or {}).get("missing_fields", [])
     warnings = (ocr_result or {}).get("warnings", [])
 
+    initial_payment_risk = _compute_payment_verification_risk("INCOMPLETE")
+    combined_initial_score = max(
+        initial_payment_risk["risk_score"],
+        float(image_security["risk_score"]),
+    )
+
     result = {
         "verification_status": "INCOMPLETE",
         "transaction_reference": transaction_id,
@@ -112,8 +252,14 @@ def verify_payment_screenshot(
         "ocr_missing_fields": missing_fields,
         "ocr_warnings": warnings,
         "image_security": image_security,
-        "risk_score": image_security["risk_score"],
-        "risk_level": image_security["risk_level"],
+        "image_tampering_risk": {
+            "risk_score": float(image_security["risk_score"]),
+            "risk_level": image_security["risk_level"],
+            "flagged_for_review": bool(image_security.get("flagged_for_review")),
+        },
+        "payment_verification_risk": initial_payment_risk,
+        "risk_score": combined_initial_score,
+        "risk_level": _risk_level_from_score(combined_initial_score),
         "reasons": [],
         "recommended_action": STATUS_ACTIONS["INCOMPLETE"],
         "payment_confirmation_status": "UNAVAILABLE",
@@ -128,6 +274,14 @@ def verify_payment_screenshot(
             ocr_result.get("error") if ocr_result else "OCR failed"
         )
         result["reasons"] = ["OCR could not read sufficient text from this image."]
+        ml_assessment = _predict_screenshot_ml(
+            image_path, ocr_result, fields, missing_fields, None, [], image_security
+        )
+        result["ml_assessment"] = ml_assessment
+        if ml_assessment.get("model_loaded"):
+            score = round(0.70 * float(result["risk_score"]) + 0.30 * float(ml_assessment["ml_score"]), 2)
+            result["risk_score"] = score
+            result["risk_level"] = _risk_level_from_score(score)
         return result
 
     if not transaction_id or amount is None or not receiver_upi or not timestamp or not screenshot_status:
@@ -135,6 +289,20 @@ def verify_payment_screenshot(
         result["reasons"] = [
             "One or more required payment fields could not be extracted."
         ]
+        # Scale uncertainty with how many fields are missing rather than a flat constant.
+        missing_count = max(1, len(missing_fields))
+        inc_score = min(58.0, 30.0 + 4.0 * missing_count)
+        payment_risk = {"risk_score": inc_score, "risk_level": _risk_level_from_score(inc_score)}
+        ml_assessment = _predict_screenshot_ml(
+            image_path, ocr_result, fields, missing_fields, None, [], image_security
+        )
+        result["ml_assessment"] = ml_assessment
+        result["payment_verification_risk"] = payment_risk
+        combined_score = max(inc_score, float(image_security["risk_score"]))
+        if ml_assessment.get("model_loaded"):
+            combined_score = round(0.70 * combined_score + 0.30 * float(ml_assessment["ml_score"]), 2)
+        result["risk_score"] = combined_score
+        result["risk_level"] = _risk_level_from_score(combined_score)
         return result
 
     record_query = db.query(PaymentRecord).filter(
@@ -151,6 +319,20 @@ def verify_payment_screenshot(
         result["reasons"] = [
             "No trusted demo payment record matches this order and transaction reference."
         ]
+        payment_risk = _compute_payment_verification_risk("NOT_FOUND")
+        ml_assessment = _predict_screenshot_ml(
+            image_path, ocr_result, fields, missing_fields, None, [], image_security
+        )
+        result["ml_assessment"] = ml_assessment
+        combined_score = max(
+            payment_risk["risk_score"],
+            float(image_security["risk_score"]),
+        )
+        if ml_assessment.get("model_loaded"):
+            combined_score = round(0.70 * combined_score + 0.30 * float(ml_assessment["ml_score"]), 2)
+        result["payment_verification_risk"] = payment_risk
+        result["risk_score"] = combined_score
+        result["risk_level"] = _risk_level_from_score(combined_score)
         result["recommended_action"] = STATUS_ACTIONS["NOT_FOUND"]
         return result
 
@@ -192,13 +374,17 @@ def verify_payment_screenshot(
         indicator["detail"] for indicator in image_security.get("indicators", [])
     )
 
-    if image_security.get("flagged_for_review"):
-        result["verification_status"] = "FLAGGED_FOR_REVIEW"
-        result["message"] = "Image security checks flagged this screenshot for manual review."
+    if trusted_status == "FAILED":
+        result["verification_status"] = "FAILED"
+        result["message"] = "The trusted payment record confirms that this payment failed."
 
     elif mismatches:
         result["verification_status"] = "MISMATCH"
         result["message"] = "One or more screenshot details do not match the trusted payment record."
+
+    elif image_security.get("flagged_for_review"):
+        result["verification_status"] = "FLAGGED_FOR_REVIEW"
+        result["message"] = "Image security checks flagged this screenshot for manual review."
 
     elif trusted_status == "PENDING":
         result["verification_status"] = "PENDING"
@@ -217,8 +403,29 @@ def verify_payment_screenshot(
 
     result["trusted_payment_status"] = trusted_status
     result["image_security_disclaimer"] = image_security.get("disclaimer")
-    result["risk_score"] = image_security["risk_score"]
-    result["risk_level"] = image_security["risk_level"]
+    payment_risk = _compute_payment_verification_risk(
+        result["verification_status"], mismatches
+    )
+    ml_assessment = _predict_screenshot_ml(
+        image_path, ocr_result, fields, missing_fields, record, mismatches, image_security
+    )
+    result["ml_assessment"] = ml_assessment
+    combined_score = max(
+        payment_risk["risk_score"],
+        float(image_security["risk_score"]),
+    )
+    if ml_assessment.get("model_loaded"):
+        combined_score = round(
+            0.70 * combined_score + 0.30 * float(ml_assessment["ml_score"]), 2
+        )
+        # Keep deterministic confirmed mismatches/failures in HIGH/CRITICAL range.
+        if result["verification_status"] in {"MISMATCH", "FAILED", "DUPLICATE_REFERENCE"}:
+            combined_score = max(combined_score, 65.0)
+        elif result["verification_status"] == "MATCHED_TO_RECORD" and not image_security.get("flagged_for_review"):
+            combined_score = min(combined_score, 25.0)
+    result["payment_verification_risk"] = payment_risk
+    result["risk_score"] = combined_score
+    result["risk_level"] = _risk_level_from_score(combined_score)
     result["recommended_action"] = STATUS_ACTIONS[result["verification_status"]]
     if not result["reasons"]:
         result["reasons"] = [

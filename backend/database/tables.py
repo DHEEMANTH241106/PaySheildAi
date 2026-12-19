@@ -24,6 +24,8 @@ class User(Base):
 
     email = Column(String(150), unique=True, index=True)
 
+    upi_id = Column(String(150), unique=True, index=True, nullable=True)
+
     password_hash = Column(String(255), nullable=True)
 
     role = Column(String(30), nullable=False, default="user")

@@ -1,0 +1,30 @@
+{
+  "selected_model": "random_forest",
+  "class_labels": [
+    "LOW",
+    "MEDIUM",
+    "HIGH"
+  ],
+  "feature_names": [
+    "ocr_success",
+    "missing_field_count",
+    "has_amount",
+    "has_receiver",
+    "has_reference",
+    "has_status",
+    "trusted_record_found",
+    "amount_mismatch",
+    "receiver_mismatch",
+    "status_mismatch",
+    "trusted_status_failed",
+    "trusted_status_pending",
+    "ela95_ratio",
+    "ela95_max_tile",
+    "noise_ratio",
+    "box_seams",
+    "editing_software_hit",
+    "low_resolution",
+    "blur_variance"
+  ],
+  "data_source": "Synthetic demonstration screenshots only; not real-world payment evidence."
+}

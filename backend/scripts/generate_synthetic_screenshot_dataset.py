@@ -11,19 +11,27 @@ DEFAULT_OUTPUT_DIR = BACKEND_DIR / "datasets" / "synthetic_screenshots"
 SYNTHETIC_DISCLAIMER = "SYNTHETIC DEMO DATA - NOT A REAL PAYMENT"
 
 
+def _load_receipt_font(size: int = 28):
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:
+        return ImageFont.load_default()
+
+
 def _draw_receipt(
     destination: Path,
     amount: str,
     receiver_upi_id: str,
     transaction_reference: str,
+    payment_status: str = "SUCCESS",
 ) -> None:
     image = Image.new("RGB", (1200, 850), "white")
     draw = ImageDraw.Draw(image)
-    regular_font = ImageFont.load_default()
+    regular_font = _load_receipt_font(28)
 
     draw.text((70, 55), "PAYSHIELD SYNTHETIC RECEIPT", font=regular_font, fill="black")
-    draw.text((70, 100), SYNTHETIC_DISCLAIMER, font=regular_font, fill="red")
-    draw.text((70, 210), "Payment status SUCCESS", font=regular_font, fill="black")
+    draw.text((70, 105), SYNTHETIC_DISCLAIMER, font=regular_font, fill="red")
+    draw.text((70, 210), f"Payment status {payment_status}", font=regular_font, fill="black")
     draw.text((70, 300), f"Amount INR {amount}", font=regular_font, fill="black")
     draw.text((70, 390), f"Receiver {receiver_upi_id}", font=regular_font, fill="black")
     draw.text((70, 480), f"Transaction ID {transaction_reference}", font=regular_font, fill="black")
@@ -38,24 +46,30 @@ def generate_dataset(output_dir: Path = DEFAULT_OUTPUT_DIR) -> list[dict[str, st
     genuine_reference = "DEMO202612190001"
     scenarios = [
         ("synthetic_consistent_demo", genuine_amount, genuine_receiver, genuine_reference,
-         "synthetic_consistent_with_trusted_demo_record"),
+         "SUCCESS", "synthetic_consistent_with_trusted_demo_record"),
         ("amount_manipulated", "120.00", genuine_receiver, genuine_reference,
-         "synthetic_amount_mismatch"),
+         "SUCCESS", "synthetic_amount_mismatch"),
         ("receiver_manipulated", genuine_amount, "changed-receiver@upi", genuine_reference,
-         "synthetic_receiver_mismatch"),
+         "SUCCESS", "synthetic_receiver_mismatch"),
         ("reference_manipulated", genuine_amount, genuine_receiver, "DEMO202612190999",
-         "synthetic_reference_mismatch"),
+         "SUCCESS", "synthetic_reference_mismatch"),
         ("fake_reference", genuine_amount, genuine_receiver, "DEMO202612190555",
-         "synthetic_no_trusted_record"),
+         "SUCCESS", "synthetic_no_trusted_record"),
         ("failed_payment", genuine_amount, genuine_receiver, "DEMO202612190777",
-         "synthetic_failed_payment"),
+         "FAILED", "synthetic_failed_payment"),
         ("duplicate_reference", genuine_amount, genuine_receiver, genuine_reference,
-         "synthetic_reused_transaction_reference"),
+         "SUCCESS", "synthetic_reused_transaction_reference"),
     ]
     manifest = []
-    for scenario, amount, receiver, reference, label in scenarios:
+    for scenario, amount, receiver, reference, payment_status, label in scenarios:
         filename = f"{scenario}.png"
-        _draw_receipt(output_dir / filename, amount, receiver, reference)
+        _draw_receipt(
+            output_dir / filename,
+            amount,
+            receiver,
+            reference,
+            payment_status=payment_status,
+        )
         manifest.append(
             {
                 "filename": filename,

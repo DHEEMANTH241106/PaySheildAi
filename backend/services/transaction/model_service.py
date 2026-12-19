@@ -26,6 +26,15 @@ class ModelService:
     def _load_model(self):
         if not self.model_path.exists():
             print(f"WARNING: Model not found at {self.model_path}")
+            try:
+                from scripts.train_transaction_model import train_and_evaluate
+                from scripts.generate_synthetic_transaction_dataset import DEFAULT_OUTPUT
+                print("No transaction model found. Training synthetic initial model...")
+                train_and_evaluate(DEFAULT_OUTPUT)
+                if self.model_path.exists():
+                    self._load_model()
+            except Exception as error:
+                print(f"ERROR automatically training transaction model: {error}")
             return
 
         try:

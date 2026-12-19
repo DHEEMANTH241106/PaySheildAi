@@ -1,4 +1,5 @@
 from io import BytesIO
+from datetime import datetime
 
 from PIL import Image
 
@@ -297,6 +298,22 @@ def test_screenshot_verification_compares_extracted_fields_and_rejects_bad_uploa
     assert unavailable_ocr.json()["image_security"]["risk_score"] == 0
     assert unavailable_ocr.json()["recommended_action"] == "UPLOAD_A_CLEARER_SCREENSHOT"
     assert unavailable_ocr.json()["payment_confirmation_status"] == "UNAVAILABLE"
+
+    short_created = client.post(
+        "/api/v1/merchant/qr-sessions",
+        headers=headers,
+        json={
+            "merchant_upi_id": "screenshottest@upi",
+            "validity_seconds": 30,
+            "validity_minutes": 1,
+            "currency": "INR",
+        },
+    )
+    assert short_created.status_code == 201, short_created.text
+    short_session = short_created.json()
+    expires = datetime.fromisoformat(short_session["expires_at"].replace("Z", "+00:00"))
+    created_at = datetime.fromisoformat(short_session["created_at"].replace("Z", "+00:00"))
+    assert 29 <= (expires - created_at).total_seconds() <= 31
 
 
 def test_qr_session_expiration_and_demo_success(api_context):

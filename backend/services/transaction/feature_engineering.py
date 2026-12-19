@@ -1,4 +1,4 @@
-﻿from services.transaction.config import logger
+from services.transaction.config import logger
 
 
 class FeatureEngineeringService:
@@ -16,7 +16,11 @@ class FeatureEngineeringService:
             int(receiver_risk.get("unverified_reports") or 0),
             int(intelligence.get("unverified_reports") or 0),
         )
-        amount_deviation_ratio = amount / average_amount if average_amount > 0 else 1.0
+        amount_deviation_ratio = (
+            min(max(amount / average_amount, 0.05), 40.0)
+            if average_amount > 0
+            else 1.0
+        )
         sender_velocity = int(sender_profile.get("recent_velocity") or 0)
 
         features = {

@@ -1,4 +1,4 @@
-﻿
+
 from fastapi import APIRouter, HTTPException, Depends
 from sqlalchemy.orm import Session
 
@@ -72,14 +72,14 @@ async def assess_transaction(
             source_module="transaction_detection",
             details=AssessmentDetails(
                 sender_risk_score=float(
-                    assessment["risk_score"] * 0.4
+                    assessment["sender_risk_score"]
                 ),
                 receiver_risk_score=float(
-                    assessment["risk_score"] * 0.6
+                    assessment["receiver_risk_score"]
                 ),
                 new_beneficiary=(
-                    request.receiver_upi_id
-                    not in sender_profile.get("known_receivers", [])
+                    request.receiver_upi_id.strip().lower()
+                    not in {r.strip().lower() for r in sender_profile.get("known_receivers", [])}
                 ),
                 intelligence_status=intelligence["status"],
                 assessment_method=assessment["method"],

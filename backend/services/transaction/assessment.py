@@ -1,4 +1,4 @@
-﻿
+
 from services.transaction.config import (
     logger,
     RISK_THRESHOLD_LOW,
@@ -48,31 +48,58 @@ class RiskAssessmentService:
         ml_result = self.model_service.predict(features)
 
         final_score = rule_result["score"]
+        sender_rule_score = float(rule_result.get("sender_score", 0))
+        receiver_rule_score = float(rule_result.get("receiver_score", 0))
         reasons = list(rule_result["reasons"])
 
         method = "RULE_BASED"
+        validated_reports = max(
+            int(receiver_risk.get("validated_reports", 0)),
+            int(intelligence.get("validated_reports", 0)),
+            int(receiver_risk.get("reputation_status") == "CONFIRMED_FRAUD_SIGNAL"),
+        )
 
         # 3. Hybrid assessment
         if ml_result and ml_result.get("model_loaded"):
             method = "HYBRID"
             ml_prob = ml_result["probability"]
             ml_score = int(ml_prob * 100)
-            # A fixed 55-point cap is not retained. Rules and ML are combined
-            # transparently, while unverified intelligence adds no confirmed-fraud points.
-            final_score = min(
+            # Rules and ML are combined transparently; ML can elevate risk
+            # without diluting already-triggered deterministic rules.
+            blended_score = min(
                 100,
                 round(final_score * 0.60 + ml_score * 0.40),
             )
-            if (
-                intelligence.get("validated_reports", 0) > 0
-                or receiver_risk["reputation_status"] == "CONFIRMED_FRAUD_SIGNAL"
-            ):
+            final_score = max(final_score, blended_score)
+            if validated_reports > 0:
                 final_score = max(final_score, 70)
+                if validated_reports >= 2 or (ml_prob >= 0.70 and rule_result["score"] >= 70):
+                    final_score = max(final_score, 85)
+            elif (
+                sender_profile.get("recent_velocity", 0) > 15
+                and rule_result["score"] >= 50
+            ):
+                final_score = max(final_score, 85)
+            elif (
+                intelligence.get("unverified_reports", 0) > 0
+                and transaction_data["amount"] >= 15000
+                and final_score < 30
+            ):
+                final_score = 30
             reasons.append(
                 f"ML fraud probability: {ml_prob:.3f}; combined rule/ML risk score: {final_score}"
             )
 
         final_score = min(final_score, 100)
+
+        # Compute evidence-based sender and receiver risk scores rather than fixed percentages.
+        total_rule_score = sender_rule_score + receiver_rule_score
+        if total_rule_score > 0:
+            sender_risk_score = round(final_score * (sender_rule_score / total_rule_score), 2)
+            receiver_risk_score = round(final_score * (receiver_rule_score / total_rule_score), 2)
+        else:
+            sender_risk_score = 0.0
+            receiver_risk_score = float(final_score) if validated_reports > 0 else 0.0
 
         # 4. Handle unavailable intelligence
         intelligence_unavailable = (
@@ -98,6 +125,10 @@ class RiskAssessmentService:
             level = "HIGH"
             action = "WARN_AND_REVIEW"
 
+        if final_score >= 85:
+            level = "CRITICAL"
+            action = "BLOCK_AND_REVIEW"
+
         # Missing intelligence means verify externally; it does not by itself
         # prove fraud or turn a genuine low-context transaction into a
         # confirmed-high-risk payment.
@@ -112,6 +143,8 @@ class RiskAssessmentService:
         return {
             "risk_level": level,
             "risk_score": final_score,
+            "sender_risk_score": sender_risk_score,
+            "receiver_risk_score": receiver_risk_score,
             "reasons": reasons,
             "recommended_action": action,
             "method": method,
