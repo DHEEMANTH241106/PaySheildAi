@@ -1,0 +1,21 @@
+sample_id,sender_upi_id,receiver_upi_id,amount,transaction_type,expected_category,scenario
+TXN-001,genuine-user@upi,local-cafe@upi,50,P2M,LOW,genuine small payment
+TXN-002,employee-demo@upi,company-store@upi,950,P2M,LOW,genuine salary purchase
+TXN-003,weekly-shopper@upi,grocer-demo@upi,1800,P2M,LOW,genuine recurring merchant
+TXN-004,family-user@upi,sister-demo@upi,5000,P2P,LOW,genuine family transfer
+TXN-005,business-owner@upi,supplier-demo@upi,50000,P2M,LOW,legitimate high-value merchant payment
+TXN-006,verified-customer@upi,subscription-demo@upi,299,P2M,LOW,genuine subscription
+TXN-007,travel-user@upi,hotel-demo@upi,45000,P2M,MEDIUM,new beneficiary elevated amount
+TXN-008,frequent-buyer@upi,new-shop-demo@upi,12000,P2M,MEDIUM,new beneficiary
+TXN-009,new-user@upi,unknown-shop@upi,25000,P2P,MEDIUM,limited history
+TXN-010,repeat-user@upi,new-receiver@upi,3500,P2P,MEDIUM,repeat beneficiary risk
+TXN-011,contact-demo@upi,processing-fee@upi,100,P2P,HIGH,communication suspicious UPI
+TXN-012,customer-demo@upi,refund-claim@upi,500,P2P,HIGH,unusual low-value scam pattern
+TXN-013,caller-demo@upi,prize-wallet@upi,5000,P2P,HIGH,prize scam receiver
+TXN-014,merchant-buyer@upi,override-demo@upi,100000,P2P,HIGH,high amount limited history
+TXN-015,new-account@upi,cashout-demo@upi,75000,P2P,HIGH,new account and cashout receiver
+TXN-016,known-victim@upi,confirmed-fraud@upi,50,P2P,CRITICAL,validated fraud report low value
+TXN-017,low-value-buyer@upi,mule-wallet@upi,75,P2P,CRITICAL,validated mule receiver
+TXN-018,high-risk-user@upi,confirmed-scam@upi,500000,P2P,CRITICAL,validated scam high value
+TXN-019,velocity-user@upi,burst-receiver@upi,25000,P2P,CRITICAL,abnormal transaction frequency
+TXN-020,executive-demo@upi,company-supplier@upi,500000,P2M,LOW,legitimate high-value supplier payment

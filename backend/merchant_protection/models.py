@@ -142,3 +142,48 @@ class FraudIntelligenceEvent(Base):
     attempts = Column(Integer, nullable=False, default=0)
     created_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
 
+
+class QrPaymentSession(Base):
+    __tablename__ = "merchant_qr_payment_sessions"
+    __table_args__ = (
+        Index("ix_qr_sessions_merchant_status", "merchant_id", "payment_status"),
+    )
+
+    session_id = Column(String(36), primary_key=True)
+    merchant_id = Column(String(36), ForeignKey("merchant_protection_merchants.merchant_id"), nullable=False, index=True)
+    merchant_upi_id = Column(String(100), nullable=False)
+    merchant_name = Column(String(120), nullable=True)
+    amount_paise = Column(Integer, nullable=True)
+    currency = Column(String(3), nullable=False, default="INR")
+    order_id = Column(String(36), ForeignKey("merchant_protection_orders.order_id"), nullable=True)
+    order_reference = Column(String(100), nullable=True)
+    transaction_reference = Column(String(100), nullable=True)
+    description = Column(Text, nullable=True)
+    upi_uri = Column(Text, nullable=False)
+    payment_status = Column(String(24), nullable=False, default="PENDING", index=True)
+    transaction_id = Column(String(100), nullable=True)
+    received_amount_paise = Column(Integer, nullable=True)
+    payment_timestamp = Column(DateTime(timezone=True), nullable=True)
+    verification_status = Column(String(32), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    updated_at = Column(DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now)
+
+
+class ScreenshotVerificationRecord(Base):
+    __tablename__ = "merchant_screenshot_verifications"
+    __table_args__ = (
+        Index("ix_screenshot_verification_merchant_ref", "merchant_id", "transaction_reference"),
+    )
+
+    verification_id = Column(String(36), primary_key=True)
+    merchant_id = Column(String(36), ForeignKey("merchant_protection_merchants.merchant_id"), nullable=False)
+    order_id = Column(String(36), ForeignKey("merchant_protection_orders.order_id"), nullable=True)
+    transaction_reference = Column(String(100), nullable=True)
+    utr = Column(String(100), nullable=True)
+    image_sha256 = Column(String(64), nullable=False)
+    verification_status = Column(String(24), nullable=False)
+    risk_score = Column(Integer, nullable=True)
+    reasons = Column(Text, nullable=False, default="[]")
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
+

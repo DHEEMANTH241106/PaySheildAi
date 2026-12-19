@@ -105,6 +105,10 @@ def test_communication_signal_persists_and_affects_transaction_assessment(
             "TXN-COMM-UNVERIFIED-721"
         )
         assert unverified_assessment["risk_score"] == baseline_score
+        assert (
+            unverified_assessment["details"]["intelligence_indicators"][0]["evidence_status"]
+            == "UNVERIFIED"
+        )
 
         # A report remains pending evidence and receives no direct rule-score points.
         stored.evidence_status = "REPORTED"

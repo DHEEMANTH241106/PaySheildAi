@@ -86,7 +86,11 @@ async def assess_transaction(
                 history_availability=sender_profile[
                     "history_availability"
                 ],
-                model_version="rf-v1"
+                model_version=assessment.get("model_name") or "RULES_ONLY",
+                fraud_prediction=assessment.get("fraud_prediction"),
+                fraud_probability=assessment.get("ml_probability"),
+                model_name=assessment.get("model_name"),
+                intelligence_indicators=intelligence.get("signals", []),
             )
         )
 

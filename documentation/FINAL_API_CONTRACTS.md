@@ -101,7 +101,7 @@ Analyze SMS or WhatsApp messages to identify possible phishing, fake payment req
 
 ### API Endpoint
 
-`POST /api/v1/communication/analyze`
+`POST /api/communication/analyze`
 
 ### Request
 
@@ -115,6 +115,7 @@ Analyze SMS or WhatsApp messages to identify possible phishing, fake payment req
 
 ```json
 {
+  "analysis_id": "generated-analysis-id",
   "message_status": "SUSPICIOUS",
   "risk_level": "HIGH",
   "risk_score": 90,
@@ -127,14 +128,8 @@ Analyze SMS or WhatsApp messages to identify possible phishing, fake payment req
     "Unusual payment request"
   ],
   "recommended_action": "DO_NOT_PAY_AND_VERIFY",
-  "indicators": [
-    {
-      "type": "UPI_ID",
-      "value": "reward123@upi",
-      "status": "UNVERIFIED",
-      "source_module": "communication_detection"
-    }
-  ]
+  "fraud_intelligence_status": "INDICATOR_SUBMITTED",
+  "source_module": "communication_detection"
 }
 ```
 
@@ -177,18 +172,20 @@ Analyze transaction details and identify potentially fraudulent transactions by 
 
 ### API Endpoint
 
-`POST /api/v1/transaction/analyze`
+`POST /api/v1/transactions/assess`
 
 ### Request
 
 ```json
 {
+  "transaction_id": "TXN-101",
   "sender_id": "USER001",
-  "sender_upi_id": "sender123@upi",
   "receiver_upi_id": "receiver456@upi",
   "amount": 5000.00,
+  "currency": "INR",
   "transaction_type": "UPI",
-  "timestamp": "2026-12-15T10:30:00"
+  "timestamp": "2026-12-15T10:30:00",
+  "payment_purpose": "personal_transfer"
 }
 ```
 
@@ -196,14 +193,15 @@ Analyze transaction details and identify potentially fraudulent transactions by 
 
 ```json
 {
-  "transaction_id": 101,
+  "transaction_id": "TXN-101",
   "risk_score": 85,
   "risk_level": "HIGH",
   "reasons": [
     "Receiver has a suspicious fraud indicator",
     "Unusual transaction amount"
   ],
-  "recommended_action": "FLAG_FOR_REVIEW"
+  "recommended_action": "WARN_AND_REVIEW",
+  "source_module": "transaction_detection"
 }
 ```
 
@@ -216,7 +214,7 @@ Analyze transaction details and identify potentially fraudulent transactions by 
 - Calculate a transaction risk score.
 - Generate a risk level.
 - Recommend an action.
-- Store the transaction and risk assessment.
+- Return the risk assessment. The current endpoint does not persist transaction history.
 
 ### Database Integration
 

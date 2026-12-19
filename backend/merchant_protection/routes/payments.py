@@ -128,3 +128,71 @@ async def verify_order_screenshot(
         if temp_path and temp_path.exists():
             temp_path.unlink(missing_ok=True)
         await file.close()
+
+
+@router.post("/api/v1/merchant/verify-screenshot")
+async def verify_screenshot_without_order(
+    file: UploadFile = File(...),
+    merchant=Depends(current_merchant),
+    db: Session = Depends(get_db),
+):
+    temp_path = None
+    try:
+        from merchant_protection.services.guna_upload_service import validate_and_save_upload
+        from merchant_protection.services.guna_screenshot_verification_service import verify_payment_screenshot
+        upload_dir = Path(__file__).resolve().parents[1] / "uploads" / "temp"
+        temp_path = await validate_and_save_upload(file, target_dir=upload_dir)
+        result = verify_payment_screenshot(db, merchant.merchant_id, None, temp_path)
+
+        from merchant_protection.models import ScreenshotVerificationRecord
+        import hashlib, json
+        image_hash = hashlib.sha256(temp_path.read_bytes()).hexdigest()
+        duplicate = db.query(ScreenshotVerificationRecord).filter_by(
+            merchant_id=merchant.merchant_id,
+            image_sha256=image_hash,
+        ).first()
+        if duplicate:
+            result["verification_status"] = "SUSPICIOUS"
+            result["reasons"] = list(result.get("reasons", [])) + [
+                "This screenshot image has already been submitted and may be reused."
+            ]
+            result["recommended_action"] = "REVIEW_DUPLICATE_SCREENSHOT"
+            result["payment_confirmation_status"] = "UNAVAILABLE"
+
+        db.add(ScreenshotVerificationRecord(
+            verification_id=__import__("uuid").uuid4().hex,
+            merchant_id=merchant.merchant_id,
+            transaction_reference=result.get("transaction_reference"),
+            utr=result.get("extracted_fields", {}).get("utr"),
+            image_sha256=image_hash,
+            verification_status=result["verification_status"],
+            risk_score=result.get("risk_score"),
+            reasons=json.dumps(result.get("reasons", [])),
+        ))
+        db.commit()
+
+        if result["verification_status"] == "MATCHED_TO_RECORD":
+            result["verification_status"] = "VERIFIED"
+        elif result.get("trusted_payment_status") == "FAILED":
+            result["verification_status"] = "FAILED"
+        elif result["verification_status"] == "MISMATCH":
+            result["verification_status"] = "SUSPICIOUS"
+        elif result["verification_status"] == "NOT_FOUND":
+            result["verification_status"] = "UNVERIFIED"
+        elif result["verification_status"] == "PENDING":
+            result["verification_status"] = "PENDING"
+        elif result["verification_status"] == "INCOMPLETE":
+            result["verification_status"] = "UNVERIFIED"
+        elif result["verification_status"] == "FLAGGED_FOR_REVIEW":
+            result["verification_status"] = "SUSPICIOUS"
+        return result
+    except HTTPException:
+        raise
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+    except Exception:
+        raise HTTPException(status_code=503, detail="Screenshot verification could not be completed.")
+    finally:
+        if temp_path and temp_path.exists():
+            temp_path.unlink(missing_ok=True)
+        await file.close()

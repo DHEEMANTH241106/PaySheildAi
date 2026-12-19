@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from api.transaction import router as transaction_router
 from api.communication import router as communication_router
 from merchant_protection.config import ALLOWED_ORIGINS
-from merchant_protection.routes import alerts, dashboard, merchant, orders, payments
+from merchant_protection.routes import alerts, dashboard, merchant, orders, payments, qr_sessions
 
 app = FastAPI(
     title="PayShield AI",
@@ -36,6 +36,7 @@ app.include_router(orders.router)
 app.include_router(payments.router)
 app.include_router(dashboard.router)
 app.include_router(alerts.router)
+app.include_router(qr_sessions.router)
 
 STATIC_DIR = Path(__file__).resolve().parent / "merchant_protection" / "static"
 

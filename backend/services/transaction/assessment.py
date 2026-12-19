@@ -55,34 +55,22 @@ class RiskAssessmentService:
         # 3. Hybrid assessment
         if ml_result and ml_result.get("model_loaded"):
             method = "HYBRID"
-
             ml_prob = ml_result["probability"]
-
-            if ml_prob > 0.7:
-                strong_evidence = (
-                    intelligence.get("validated_reports", 0) > 0
-                    or receiver_risk["reputation_status"] == "CONFIRMED_FRAUD_SIGNAL"
-                    or rule_result["score"] >= 50
-                )
-
-                if strong_evidence:
-                    final_score = max(final_score, int(ml_prob * 100))
-                    reasons.append(
-                        "Machine learning model detected highly "
-                        f"suspicious patterns (confidence: {ml_prob:.2f})"
-                    )
-                else:
-                    weak_evidence = (
-                        intelligence.get("unverified_reports", 0) > 0
-                        or receiver_risk["reputation_status"] == "SUSPICIOUS"
-                        or rule_result["score"] >= 30
-                    )
-                    ml_score_cap = 59 if weak_evidence else 55
-                    final_score = max(final_score, min(int(ml_prob * 100), ml_score_cap))
-                    reasons.append(
-                        "Machine learning model detected elevated risk "
-                        f"(confidence: {ml_prob:.2f}), but evidence is not sufficient for a high-risk classification"
-                    )
+            ml_score = int(ml_prob * 100)
+            # A fixed 55-point cap is not retained. Rules and ML are combined
+            # transparently, while unverified intelligence adds no confirmed-fraud points.
+            final_score = min(
+                100,
+                round(final_score * 0.60 + ml_score * 0.40),
+            )
+            if (
+                intelligence.get("validated_reports", 0) > 0
+                or receiver_risk["reputation_status"] == "CONFIRMED_FRAUD_SIGNAL"
+            ):
+                final_score = max(final_score, 70)
+            reasons.append(
+                f"ML fraud probability: {ml_prob:.3f}; combined rule/ML risk score: {final_score}"
+            )
 
         final_score = min(final_score, 100)
 
@@ -127,7 +115,17 @@ class RiskAssessmentService:
             "reasons": reasons,
             "recommended_action": action,
             "method": method,
+            "fraud_prediction": (
+                bool(ml_result["prediction"])
+                if ml_result and ml_result.get("prediction") is not None
+                else None
+            ),
             "ml_probability": (
                 ml_result["probability"] if ml_result else None
-            )
+            ),
+            "model_name": (
+                ml_result.get("model_name")
+                if ml_result
+                else None
+            ),
         }

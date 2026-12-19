@@ -35,6 +35,16 @@ class RiskRuleEngine:
             reasons.append(
                 "Sender history is limited; unusual amounts are not strong fraud evidence"
             )
+        if history_count < 3:
+            if transaction["amount"] >= 500000:
+                score += 25
+                reasons.append("Very high-value transaction with limited sender history")
+            elif transaction["amount"] >= 100000:
+                score += 15
+                reasons.append("High-value transaction with limited sender history")
+            elif transaction["amount"] >= 50000:
+                score += 8
+                reasons.append("Elevated transaction amount with limited sender history")
 
         # Rule 2: Transaction velocity
         if sender_profile.get("recent_velocity", 0) > 10:

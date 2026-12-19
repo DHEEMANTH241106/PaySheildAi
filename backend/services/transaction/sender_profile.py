@@ -8,19 +8,31 @@ from services.transaction.config import logger
 
 
 class SenderProfileService:
+    @staticmethod
+    def _no_history_profile(sender_id: str):
+        return {
+            "sender_id": sender_id,
+            "avg_amount": 0.0,
+            "recent_velocity": 0,
+            "history_count": 0,
+            "is_new_user": True,
+            "known_receivers": [],
+            "history_availability": "NO_HISTORY",
+        }
 
     def get_sender_profile(self, db: Session, sender_id: str):
-        logger.info(f"Retrieving profile for sender: {sender_id}")
+        normalized_sender_id = str(sender_id).strip()
+        logger.info(f"Retrieving profile for sender: {normalized_sender_id}")
 
         try:
-            user_id = int(sender_id)
-        except (TypeError, ValueError):
-            raise ValueError("sender_id must be a valid numeric users.id")
+            user_id = int(normalized_sender_id)
+        except ValueError:
+            return self._no_history_profile(normalized_sender_id)
 
         user = db.query(User).filter(User.id == user_id).first()
 
         if user is None:
-            raise ValueError("Sender does not exist in the users table")
+            return self._no_history_profile(normalized_sender_id)
 
         transactions = (
             db.query(Transaction)

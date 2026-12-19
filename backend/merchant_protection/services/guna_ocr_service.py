@@ -265,6 +265,21 @@ def _extract_payment_status(full_text: str) -> Optional[str]:
     return None
 
 
+def _extract_sender(lines: List[str], full_text: str) -> Optional[str]:
+    patterns = [
+        r"\b(?:sender|paid\s+by|payer)\s*[:\-]?\s*([A-Za-z0-9][A-Za-z0-9.\-_]{1,}@[A-Za-z]{2,20})",
+        r"\b([A-Za-z0-9][A-Za-z0-9.\-_]{1,}@(?:ybl|okicici|okaxis|upi|paytm|ibl|axl))\b",
+    ]
+    receiver = _extract_receiver_upi(lines, full_text)
+    for pattern in patterns:
+        matches = re.findall(pattern, full_text, re.IGNORECASE)
+        for value in matches:
+            normalized = value.strip().lower()
+            if normalized != (receiver or "").lower():
+                return normalized
+    return None
+
+
 def parse_payment_details(raw_text: str) -> Dict[str, Any]:
     """
     Parse structured payment fields from raw OCR text.
@@ -277,6 +292,7 @@ def parse_payment_details(raw_text: str) -> Dict[str, Any]:
     utr = _extract_utr(lines, raw_text)
     timestamp = _extract_timestamp(lines, raw_text)
     payment_status = _extract_payment_status(raw_text)
+    sender_upi_id = _extract_sender(lines, raw_text)
 
     # Use UTR as transaction reference fallback if primary transaction_id is absent
     reference_id = transaction_id or utr
@@ -288,6 +304,7 @@ def parse_payment_details(raw_text: str) -> Dict[str, Any]:
         "utr": utr,
         "timestamp": timestamp,
         "payment_status": payment_status,
+        "sender_upi_id": sender_upi_id,
     }
 
     required_keys = ["amount", "receiver_upi_id", "transaction_id", "timestamp", "payment_status"]

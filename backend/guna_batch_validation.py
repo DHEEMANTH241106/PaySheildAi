@@ -103,7 +103,7 @@ try:
     data = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
     failed_ok = (
         r.status_code == 200
-        and data.get("verification_status") == "MISMATCH", "FLAGGED_FOR_REVIEW"
+        and data.get("verification_status") in ("MISMATCH", "FLAGGED_FOR_REVIEW")
         and data.get("trusted_payment_status") == "FAILED"
     )
     check("FAILED screenshot is not accepted as successful", failed_ok,
@@ -144,6 +144,7 @@ try:
 
 except Exception as e:
     print("\nBATCH ERROR:", str(e))
+    check("Batch execution", False, str(e))
 
 finally:
     client.close()
@@ -155,5 +156,6 @@ finally:
     print("----------------------------------------------")
     print(f"TOTAL: {len(results)} | PASSED: {passed} | FAILED: {failed}")
     print("==============================================")
+    sys.exit(1 if failed else 0)
 
 

@@ -76,9 +76,9 @@ def test_standalone_ml_confidence_is_capped_without_corroboration():
         _transaction(amount=100),
     )
 
-    assert result["risk_score"] == 55
+    assert result["risk_score"] == 44
     assert result["risk_level"] == "MEDIUM"
-    assert any("not sufficient for a high-risk classification" in reason for reason in result["reasons"])
+    assert any("ML fraud probability" in reason for reason in result["reasons"])
 
 
 def test_unavailable_intelligence_is_verification_uncertainty_not_fraud():

@@ -157,6 +157,45 @@ class SimulatePaymentRead(BaseModel):
     source: Optional[str] = None
 
 
+class QrSessionCreate(BaseModel):
+    merchant_upi_id: str = Field(min_length=3, max_length=100)
+    merchant_name: Optional[str] = Field(default=None, max_length=120)
+    amount_paise: Optional[int] = Field(default=None, gt=0, le=100_000_000)
+    order_id: Optional[str] = Field(default=None, max_length=36)
+    order_reference: Optional[str] = Field(default=None, max_length=100)
+    transaction_reference: Optional[str] = Field(default=None, max_length=100)
+    description: Optional[str] = Field(default=None, max_length=2000)
+    validity_minutes: int = Field(default=10, ge=1, le=1440)
+    currency: str = Field(default="INR", min_length=3, max_length=3)
+
+    @field_validator("merchant_upi_id")
+    @classmethod
+    def valid_upi(cls, value):
+        if not re.fullmatch(r"[A-Za-z0-9._-]{2,100}@[A-Za-z0-9.-]{2,50}", value):
+            raise ValueError("Enter a valid merchant UPI ID")
+        return value.lower()
+
+
+class QrSessionRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    session_id: str
+    merchant_upi_id: str
+    merchant_name: Optional[str]
+    amount_paise: Optional[int]
+    currency: str
+    order_id: Optional[str]
+    order_reference: Optional[str]
+    transaction_reference: Optional[str]
+    upi_uri: str
+    payment_status: str
+    transaction_id: Optional[str]
+    received_amount_paise: Optional[int]
+    payment_timestamp: Optional[datetime]
+    verification_status: Optional[str]
+    created_at: datetime
+    expires_at: datetime
+
+
 class TransactionRead(BaseModel):
     order_id: str
     transaction_reference: str

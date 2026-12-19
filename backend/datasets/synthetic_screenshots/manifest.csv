@@ -1,0 +1,8 @@
+filename,scenario,label,amount,receiver_upi_id,transaction_reference,synthetic,disclaimer
+synthetic_consistent_demo.png,synthetic_consistent_demo,synthetic_consistent_with_trusted_demo_record,100.00,demo-merchant@upi,DEMO202612190001,true,SYNTHETIC DEMO DATA - NOT A REAL PAYMENT
+amount_manipulated.png,amount_manipulated,synthetic_amount_mismatch,120.00,demo-merchant@upi,DEMO202612190001,true,SYNTHETIC DEMO DATA - NOT A REAL PAYMENT
+receiver_manipulated.png,receiver_manipulated,synthetic_receiver_mismatch,100.00,changed-receiver@upi,DEMO202612190001,true,SYNTHETIC DEMO DATA - NOT A REAL PAYMENT
+reference_manipulated.png,reference_manipulated,synthetic_reference_mismatch,100.00,demo-merchant@upi,DEMO202612190999,true,SYNTHETIC DEMO DATA - NOT A REAL PAYMENT
+fake_reference.png,fake_reference,synthetic_no_trusted_record,100.00,demo-merchant@upi,DEMO202612190555,true,SYNTHETIC DEMO DATA - NOT A REAL PAYMENT
+failed_payment.png,failed_payment,synthetic_failed_payment,100.00,demo-merchant@upi,DEMO202612190777,true,SYNTHETIC DEMO DATA - NOT A REAL PAYMENT
+duplicate_reference.png,duplicate_reference,synthetic_reused_transaction_reference,100.00,demo-merchant@upi,DEMO202612190001,true,SYNTHETIC DEMO DATA - NOT A REAL PAYMENT

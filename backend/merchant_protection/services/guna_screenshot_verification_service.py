@@ -12,6 +12,15 @@ from merchant_protection.services.guna_image_security_service import (
     analyze_image_security,
 )
 
+STATUS_ACTIONS = {
+    "INCOMPLETE": "UPLOAD_A_CLEARER_SCREENSHOT",
+    "NOT_FOUND": "CHECK_THE_PAYMENT_WITH_YOUR_PROVIDER",
+    "FLAGGED_FOR_REVIEW": "REVIEW_MANUALLY_AND_CHECK_THE_TRUSTED_RECORD",
+    "MISMATCH": "DO_NOT_ACCEPT_AS_PAID_UNTIL_VERIFIED",
+    "PENDING": "CHECK_THE_TRUSTED_PAYMENT_STATUS",
+    "MATCHED_TO_RECORD": "MATCHED_TO_DEMO_RECORD_NOT_BANK_SETTLEMENT",
+}
+
 
 def _parse_amount(value):
     if value is None:
@@ -63,24 +72,19 @@ def _normalize_timestamp(value):
 def verify_payment_screenshot(
     db: Session,
     merchant_id: str,
-    order,
-    image_path: Path,
+    order=None,
+    image_path: Path = None,
 ):
     ocr_result = extract_payment_data(str(image_path))
-
-    if not ocr_result or not ocr_result.get("success"):
-        return {
-            "verification_status": "INCOMPLETE",
-            "message": "Could not extract payment details from the screenshot.",
-            "ocr_error": ocr_result.get("error") if ocr_result else "OCR failed",
-        }
-
-    fields = ocr_result.get("extracted_fields", {})
-    raw_text = ocr_result.get("raw_text", "")
+    fields = (ocr_result or {}).get("extracted_fields", {})
+    raw_text = (ocr_result or {}).get("raw_text", "")
     lines = [line.strip() for line in raw_text.splitlines() if line.strip()]
 
     # Extract the actual transaction ID. Do not substitute UTR.
     transaction_id = _extract_transaction_id(lines, raw_text)
+    utr = fields.get("utr")
+    if not transaction_id:
+        transaction_id = utr
 
     amount = _parse_amount(fields.get("amount"))
     receiver_upi = fields.get("receiver_upi_id")
@@ -88,29 +92,66 @@ def verify_payment_screenshot(
     screenshot_status = str(
         fields.get("payment_status") or ""
     ).strip().upper()
+    image_security = analyze_image_security(str(image_path))
+    missing_fields = (ocr_result or {}).get("missing_fields", [])
+    warnings = (ocr_result or {}).get("warnings", [])
 
     result = {
         "verification_status": "INCOMPLETE",
         "transaction_reference": transaction_id,
+        "extracted_fields": {
+            "amount": amount,
+            "receiver_upi_id": receiver_upi.strip() if receiver_upi else None,
+            "payment_timestamp": timestamp.isoformat() if timestamp else None,
+            "payment_status": screenshot_status or None,
+            "sender_upi_id": fields.get("sender_upi_id"),
+            "utr": utr,
+        },
         "matched_fields": [],
         "mismatched_fields": [],
-        "ocr_missing_fields": ocr_result.get("missing_fields", []),
-        "ocr_warnings": ocr_result.get("warnings", []),
+        "ocr_missing_fields": missing_fields,
+        "ocr_warnings": warnings,
+        "image_security": image_security,
+        "risk_score": image_security["risk_score"],
+        "risk_level": image_security["risk_level"],
+        "reasons": [],
+        "recommended_action": STATUS_ACTIONS["INCOMPLETE"],
+        "payment_confirmation_status": "UNAVAILABLE",
+        "payment_confirmation_message": (
+            "This screenshot check cannot confirm bank settlement."
+        ),
     }
+
+    if not ocr_result or not ocr_result.get("success"):
+        result["message"] = "Could not extract payment details from the screenshot."
+        result["ocr_error"] = (
+            ocr_result.get("error") if ocr_result else "OCR failed"
+        )
+        result["reasons"] = ["OCR could not read sufficient text from this image."]
+        return result
 
     if not transaction_id or amount is None or not receiver_upi or not timestamp or not screenshot_status:
         result["message"] = "Required payment details are missing or unreadable."
+        result["reasons"] = [
+            "One or more required payment fields could not be extracted."
+        ]
         return result
 
-    record = db.query(PaymentRecord).filter_by(
-        merchant_id=merchant_id,
-        order_id=order.order_id,
-        transaction_reference=transaction_id,
-    ).first()
+    record_query = db.query(PaymentRecord).filter(
+        PaymentRecord.merchant_id == merchant_id,
+        PaymentRecord.transaction_reference == transaction_id,
+    )
+    if order is not None:
+        record_query = record_query.filter(PaymentRecord.order_id == order.order_id)
+    record = record_query.first()
 
     if record is None:
         result["verification_status"] = "NOT_FOUND"
         result["message"] = "No matching trusted payment record was found."
+        result["reasons"] = [
+            "No trusted demo payment record matches this order and transaction reference."
+        ]
+        result["recommended_action"] = STATUS_ACTIONS["NOT_FOUND"]
         return result
 
     mismatches = []
@@ -143,9 +184,13 @@ def verify_payment_screenshot(
 
     result["matched_fields"] = matched
     result["mismatched_fields"] = mismatches
-
-    image_security = analyze_image_security(str(image_path))
-    result["image_security"] = image_security
+    result["reasons"] = [
+        f"Screenshot field does not match the trusted demo record: {field}."
+        for field in mismatches
+    ]
+    result["reasons"].extend(
+        indicator["detail"] for indicator in image_security.get("indicators", [])
+    )
 
     if image_security.get("flagged_for_review"):
         result["verification_status"] = "FLAGGED_FOR_REVIEW"
@@ -172,5 +217,12 @@ def verify_payment_screenshot(
 
     result["trusted_payment_status"] = trusted_status
     result["image_security_disclaimer"] = image_security.get("disclaimer")
+    result["risk_score"] = image_security["risk_score"]
+    result["risk_level"] = image_security["risk_level"]
+    result["recommended_action"] = STATUS_ACTIONS[result["verification_status"]]
+    if not result["reasons"]:
+        result["reasons"] = [
+            "Extracted fields match the trusted demo payment record."
+        ]
 
     return result
