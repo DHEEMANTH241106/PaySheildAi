@@ -453,7 +453,7 @@ export function ScreenshotScreen() {
       );
       setResult(response);
       try {
-        await addHistoryRecord(saveRecord('screenshot', `Screenshot · ${orderId.trim()}`, response.image_security?.risk_level || response.verification_status, response.image_security?.risk_score ?? null, response));
+        await addHistoryRecord(saveRecord('screenshot', `Screenshot · ${orderId.trim()}`, response.risk_level || response.verification_status, response.risk_score ?? null, response));
       } catch (cause) {
         setHistoryWarning(cause instanceof Error ? cause.message : 'Verification completed, but local history could not be saved.');
       }
@@ -513,9 +513,12 @@ export function ScreenshotScreen() {
 }
 
 function ScreenshotResult({ result }: { result: ScreenshotVerificationResponse }) {
+  const tamperingLevel = result.image_tampering_risk?.risk_level || result.image_security?.risk_level || 'LOW';
+  const tamperingScore = result.image_tampering_risk?.risk_score ?? result.image_security?.risk_score ?? 0;
+  const verificationRisk = result.payment_verification_risk;
   return (
     <>
-      <ResultHeading title="Backend screenshot result" level={result.image_security?.risk_level || result.verification_status} score={result.image_security?.risk_score ?? null} />
+      <ResultHeading title="Backend screenshot result" level={result.risk_level || result.verification_status} score={result.risk_score ?? null} />
       <Panel>
         <SectionTitle title="Verification" />
         <Badge label={result.verification_status} tone={toneForStatus(result.verification_status)} />
@@ -523,6 +526,16 @@ function ScreenshotResult({ result }: { result: ScreenshotVerificationResponse }
         <Notice title="Payment confirmation unavailable" tone="warning">
           {result.payment_confirmation_message || 'Screenshot analysis is not confirmation of bank settlement.'}
         </Notice>
+        {verificationRisk ? (
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6 }}>
+            <Text style={{ color: colors.muted, fontSize: 11, fontWeight: '700' }}>Payment verification risk</Text>
+            <Badge label={`${verificationRisk.risk_level} · ${verificationRisk.risk_score}/100`} tone={toneForStatus(verificationRisk.risk_level)} />
+          </View>
+        ) : null}
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6 }}>
+          <Text style={{ color: colors.muted, fontSize: 11, fontWeight: '700' }}>Image tampering risk</Text>
+          <Badge label={`${tamperingLevel} · ${tamperingScore}/100`} tone={toneForStatus(tamperingLevel)} />
+        </View>
         {result.extracted_fields?.amount != null ? <CopyableValue label="Extracted amount" value={`₹${result.extracted_fields.amount.toFixed(2)}`} /> : null}
         {result.transaction_reference ? <CopyableValue label="Extracted transaction reference" value={result.transaction_reference} /> : null}
         {result.extracted_fields?.receiver_upi_id ? <CopyableValue label="Extracted receiver" value={result.extracted_fields.receiver_upi_id} /> : null}

@@ -115,6 +115,15 @@ export interface ScreenshotVerificationResponse {
   payment_confirmation_message?: string;
   risk_score?: number;
   risk_level?: string;
+  payment_verification_risk?: {
+    risk_score: number;
+    risk_level: string;
+  };
+  image_tampering_risk?: {
+    risk_score: number;
+    risk_level: string;
+    flagged_for_review: boolean;
+  };
   image_security?: ImageSecurity;
   trusted_payment_status?: string;
   image_security_disclaimer?: string;
@@ -135,6 +144,9 @@ export interface QrPaymentSession {
   received_amount_paise?: number | null;
   payment_timestamp?: string | null;
   verification_status?: string | null;
+  confirmation_method?: string | null;
+  notification_evidence_status?: string | null;
+  expiry_reason?: string | null;
   created_at: string;
   expires_at: string;
 }

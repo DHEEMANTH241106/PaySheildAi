@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import * as Clipboard from 'expo-clipboard';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import QRCode from 'react-native-qrcode-svg';
@@ -41,10 +42,16 @@ export function UpiQrGenerator({
   const [generationVersion, setGenerationVersion] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
-  const [validityMinutes, setValidityMinutes] = useState(10);
+  const [validityMinutes, setValidityMinutes] = useState(5);
+  const [validitySeconds, setValiditySeconds] = useState<number | null>(null);
   const [session, setSession] = useState<QrPaymentSession | null>(null);
   const [remainingSeconds, setRemainingSeconds] = useState(0);
   const [polled, setPolled] = useState(false);
+  const [confirmingReceipt, setConfirmingReceipt] = useState(false);
+  const [confirmBusy, setConfirmBusy] = useState(false);
+  const [notificationMonitoring, setNotificationMonitoring] = useState(false);
+  const [notificationText, setNotificationText] = useState('');
+  const [verifyingNotification, setVerifyingNotification] = useState(false);
   const tickScale = useRef(new Animated.Value(0)).current;
   const qrRef = useRef<QrSvgHandle | null>(null);
 
@@ -82,6 +89,26 @@ export function UpiQrGenerator({
   const validQrValue = qrValue && !qrError ? qrValue : null;
   const displayQrValue = session?.upi_uri || validQrValue;
   const countdownText = `${String(Math.floor(remainingSeconds / 60)).padStart(2, '0')}:${String(remainingSeconds % 60).padStart(2, '0')}`;
+  const totalSessionSeconds = session
+    ? Math.max(1, Math.round((new Date(session.expires_at).getTime() - new Date(session.created_at).getTime()) / 1000))
+    : (validitySeconds ?? validityMinutes * 60);
+  const progressRatio = session?.payment_status === 'PENDING'
+    ? Math.max(0, Math.min(1, remainingSeconds / totalSessionSeconds))
+    : 0;
+  const qrLifecycleLabel = session?.payment_status === 'SUCCESS'
+    ? 'PAYMENT RECEIVED'
+    : session?.payment_status === 'EXPIRED'
+      ? 'EXPIRED'
+      : remainingSeconds > 0 && remainingSeconds < 60
+        ? 'EXPIRING SOON'
+        : 'ACTIVE';
+  const qrLifecycleTone = qrLifecycleLabel === 'PAYMENT RECEIVED'
+    ? 'safe'
+    : qrLifecycleLabel === 'EXPIRING SOON'
+      ? 'warning'
+      : qrLifecycleLabel === 'EXPIRED'
+        ? 'danger'
+        : 'primary';
 
   useEffect(() => {
     if (session?.payment_status !== 'SUCCESS') return;
@@ -96,19 +123,27 @@ export function UpiQrGenerator({
       setRemainingSeconds(0);
       return;
     }
-    if (session.payment_status === 'SUCCESS' || session.payment_status === 'EXPIRED') {
+    if (
+      session.payment_status === 'SUCCESS' ||
+      session.payment_status === 'EXPIRED' ||
+      session.payment_status === 'FAILED'
+    ) {
       setRemainingSeconds(0);
       return;
     }
+    const parseBackendUtc = (value: string) => {
+      const normalized = /(?:Z|[+-]\d{2}:?\d{2})$/.test(value) ? value : `${value}Z`;
+      return new Date(normalized).getTime();
+    };
     const update = () => {
-      const remaining = Math.max(0, Math.ceil((new Date(session.expires_at).getTime() - Date.now()) / 1000));
+      const remaining = Math.max(0, Math.ceil((parseBackendUtc(session.expires_at) - Date.now()) / 1000));
       setRemainingSeconds(remaining);
       if (remaining === 0) setSession((current) => current ? { ...current, payment_status: 'EXPIRED' } : current);
     };
     update();
     const timer = setInterval(update, 1000);
     return () => clearInterval(timer);
-  }, [session]);
+  }, [session?.session_id, session?.expires_at, session?.payment_status]);
 
   useEffect(() => {
     if (!merchantId || !session || session.payment_status === 'SUCCESS' || session.payment_status === 'EXPIRED' || session.payment_status === 'FAILED') return;
@@ -122,9 +157,13 @@ export function UpiQrGenerator({
   }, [merchantId, session?.session_id, session?.payment_status]);
 
   async function generate() {
+    let builtLocalUri = false;
     try {
       const localUri = buildUpiPaymentUri({ upiId, merchantName, amount, orderId, transactionReference, description, currency });
+      builtLocalUri = true;
       setError(null);
+      setSession(null);
+      setNotificationText('');
       setGenerated(true);
       setGenerationVersion((current) => current + 1);
       if (merchantId) {
@@ -136,18 +175,158 @@ export function UpiQrGenerator({
           order_reference: orderId.trim() || undefined,
           transaction_reference: transactionReference.trim() || undefined,
           description: description.trim() || undefined,
-          validity_minutes: validityMinutes,
+          validity_minutes: validitySeconds ? 1 : validityMinutes,
+          validity_seconds: validitySeconds ?? undefined,
           currency: currency.trim().toUpperCase() || 'INR',
         });
         setSession(created);
         setGenerationVersion((current) => current + 1);
       } else {
-        setSession(null);
+        const totalSec = validitySeconds ?? validityMinutes * 60;
+        const nowIso = new Date().toISOString();
+        const expiresIso = new Date(Date.now() + totalSec * 1000).toISOString();
+        setSession({
+          session_id: `LOCAL-${Date.now()}`,
+          merchant_upi_id: upiId.trim().toLowerCase(),
+          merchant_name: merchantName.trim() || null,
+          amount_paise: amount.trim() ? Math.round(Number(amount) * 100) : null,
+          currency: currency.trim().toUpperCase() || 'INR',
+          order_id: orderId.trim() || null,
+          order_reference: orderId.trim() || null,
+          transaction_reference: transactionReference.trim() || null,
+          upi_uri: localUri,
+          payment_status: 'PENDING',
+          transaction_id: null,
+          received_amount_paise: null,
+          payment_timestamp: null,
+          verification_status: null,
+          created_at: nowIso,
+          expires_at: expiresIso,
+        });
       }
-      void localUri;
     } catch (cause) {
-      setGenerated(false);
+      if (!builtLocalUri) {
+        setGenerated(false);
+      } else {
+        const fallbackUri = buildUpiPaymentUri({ upiId, merchantName, amount, orderId, transactionReference, description, currency });
+        const totalSec = validitySeconds ?? validityMinutes * 60;
+        const nowIso = new Date().toISOString();
+        const expiresIso = new Date(Date.now() + totalSec * 1000).toISOString();
+        setSession({
+          session_id: `LOCAL-${Date.now()}`,
+          merchant_upi_id: upiId.trim().toLowerCase(),
+          merchant_name: merchantName.trim() || null,
+          amount_paise: amount.trim() ? Math.round(Number(amount) * 100) : null,
+          currency: currency.trim().toUpperCase() || 'INR',
+          order_id: orderId.trim() || null,
+          order_reference: orderId.trim() || null,
+          transaction_reference: transactionReference.trim() || null,
+          upi_uri: fallbackUri,
+          payment_status: 'PENDING',
+          transaction_id: null,
+          received_amount_paise: null,
+          payment_timestamp: null,
+          verification_status: null,
+          created_at: nowIso,
+          expires_at: expiresIso,
+        });
+      }
       setError(cause instanceof Error ? cause.message : 'Unable to generate a payment QR.');
+    }
+  }
+
+  function markLocalPaymentReceived(sourceLabel: string, extractedRef?: string | null, extractedAmountPaise?: number | null) {
+    const nowIso = new Date().toISOString();
+    setSession((current) => {
+      if (!current) return current;
+      return {
+        ...current,
+        payment_status: 'SUCCESS',
+        transaction_id: extractedRef || current.transaction_reference || `PROTO-${Date.now()}`,
+        received_amount_paise: extractedAmountPaise ?? current.amount_paise ?? null,
+        payment_timestamp: nowIso,
+        verification_status: sourceLabel,
+        expires_at: nowIso,
+      };
+    });
+  }
+
+  async function handlePaymentReceived() {
+    setError(null);
+    if (!session || session.payment_status !== 'PENDING' || confirmBusy) return;
+    setConfirmBusy(true);
+    try {
+      if (merchantId && !session.session_id.startsWith('LOCAL-')) {
+        const updated = await api.demoConfirmQrSession(merchantId, session.session_id, 'SUCCESS');
+        setSession(updated);
+      } else {
+        markLocalPaymentReceived('PROTOTYPE_RECEIVED_BUTTON');
+      }
+      setConfirmingReceipt(false);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unable to confirm payment.');
+    } finally {
+      setConfirmBusy(false);
+    }
+  }
+
+  async function pasteNotification() {
+    setError(null);
+    try {
+      const clip = await Clipboard.getStringAsync();
+      if (!clip) {
+        setError('Clipboard is empty.');
+        return;
+      }
+      setNotificationText(clip);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unable to read clipboard.');
+    }
+  }
+
+  function fillSampleNotification() {
+    const amt = amount.trim() || '100.00';
+    const ref = transactionReference.trim() || '435218901234';
+    setNotificationText(`Received Rs.${amt} from customer@upi to ${upiId.trim() || 'merchant@upi'}. UPI Ref: ${ref}`);
+    setError(null);
+  }
+
+  async function verifyNotification() {
+    if (!session) return;
+    const text = notificationText.trim();
+    if (text.length < 5) {
+      setError('Paste or enter a payment received notification message first.');
+      return;
+    }
+    setError(null);
+    setVerifyingNotification(true);
+    try {
+      if (merchantId && !session.session_id.startsWith('LOCAL-')) {
+        const updated = await api.verifyQrNotification(merchantId, session.session_id, text);
+        setSession(updated);
+      } else {
+        const lower = text.toLowerCase();
+        if (/\b(?:failed|declined|cancelled|rejected)\b/.test(lower)) {
+          throw new Error('Notification indicates a failed payment, not money received.');
+        }
+        if (!/\b(?:received|credited|paid you|sent you|deposited)\b/.test(lower)) {
+          throw new Error('Could not find a received/credited payment confirmation in the notification.');
+        }
+        const amtMatch = text.match(/(?:₹|rs\.?|inr)\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)/i);
+        if (!amtMatch) {
+          throw new Error('Could not extract payment amount from the notification.');
+        }
+        const extractedPaise = Math.round(Number(amtMatch[1].replace(/,/g, '')) * 100);
+        if (session.amount_paise != null && Math.abs(extractedPaise - session.amount_paise) > 1) {
+          throw new Error(`Notification amount (₹${(extractedPaise / 100).toFixed(2)}) does not match QR amount (₹${(session.amount_paise / 100).toFixed(2)}).`);
+        }
+        const refMatch = text.match(/(?:utr|upi\s*ref(?:\.|erence)?\s*(?:no\.?|id)?|ref(?:\.|erence)?\s*(?:no\.?|id)?|txn\s*id)\s*[:\-#]?\s*([A-Za-z0-9]{8,35})/i) || text.match(/\b([0-9]{12})\b/);
+        markLocalPaymentReceived('VERIFIED_BY_NOTIFICATION', refMatch?.[1] || null, extractedPaise);
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Notification verification failed.');
+    } finally {
+      setVerifyingNotification(false);
     }
   }
 
@@ -160,6 +339,8 @@ export function UpiQrGenerator({
     setDescription('');
     setCurrency('INR');
     setGenerated(false);
+    setSession(null);
+    setRemainingSeconds(0);
     setError(null);
   }
 
@@ -207,20 +388,40 @@ export function UpiQrGenerator({
       <Field label="Currency" value={currency} onChangeText={setCurrency} autoCapitalize="characters" placeholder="INR" />
       <Text style={{ color: colors.text, fontSize: 13, fontWeight: '700' }}>QR validity</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
+        <Pressable
+          key="30sec"
+          onPress={() => {
+            setValiditySeconds(30);
+            setValidityMinutes(1);
+          }}
+          style={{
+            paddingHorizontal: 12,
+            paddingVertical: 8,
+            borderRadius: 999,
+            borderWidth: 1,
+            borderColor: validitySeconds === 30 ? colors.primary : colors.border,
+            backgroundColor: validitySeconds === 30 ? colors.cyanWash : colors.surface,
+          }}
+        >
+          <Text style={{ color: validitySeconds === 30 ? colors.primary : colors.muted, fontSize: 11, fontWeight: '800' }}>30 sec</Text>
+        </Pressable>
         {[1, 5, 10, 15, 30].map((minutes) => (
           <Pressable
             key={minutes}
-            onPress={() => setValidityMinutes(minutes)}
+            onPress={() => {
+              setValiditySeconds(null);
+              setValidityMinutes(minutes);
+            }}
             style={{
               paddingHorizontal: 12,
               paddingVertical: 8,
               borderRadius: 999,
               borderWidth: 1,
-              borderColor: validityMinutes === minutes ? colors.primary : colors.border,
-              backgroundColor: validityMinutes === minutes ? colors.cyanWash : colors.surface,
+              borderColor: validitySeconds === null && validityMinutes === minutes ? colors.primary : colors.border,
+              backgroundColor: validitySeconds === null && validityMinutes === minutes ? colors.cyanWash : colors.surface,
             }}
           >
-            <Text style={{ color: validityMinutes === minutes ? colors.primary : colors.muted, fontSize: 11, fontWeight: '800' }}>
+            <Text style={{ color: validitySeconds === null && validityMinutes === minutes ? colors.primary : colors.muted, fontSize: 11, fontWeight: '800' }}>
               {minutes} min
             </Text>
           </Pressable>
@@ -237,17 +438,38 @@ export function UpiQrGenerator({
           <Animated.View style={{ width: 112, height: 112, borderRadius: 56, backgroundColor: '#D7F8E8', alignItems: 'center', justifyContent: 'center', transform: [{ scale: tickScale }] }}>
             <Text style={{ color: '#087443', fontSize: 64, lineHeight: 70 }}>✓</Text>
           </Animated.View>
-          <Text style={{ color: '#087443', fontSize: 20, fontWeight: '900' }}>Payment Successful</Text>
-          {session.received_amount_paise != null ? <Text style={{ color: colors.text, fontSize: 14 }}>Received ₹{(session.received_amount_paise / 100).toFixed(2)}</Text> : null}
-          {session.transaction_id ? <Text selectable style={{ color: colors.muted, fontSize: 12 }}>Transaction ID: {session.transaction_id}</Text> : null}
-          {session.payment_timestamp ? <Text style={{ color: colors.muted, fontSize: 12 }}>Timestamp: {new Date(session.payment_timestamp).toLocaleString()}</Text> : null}
-          <Badge label={`DEMO · ${session.verification_status || 'VERIFIED'}`} tone="safe" />
-          <PrimaryButton title="Generate a new QR" onPress={() => void generate()} />
+          <Text style={{ color: '#087443', fontSize: 20, fontWeight: '900' }}>PAYMENT SUCCESSFUL</Text>
+          <Badge
+            label={
+              session.confirmation_method === 'NOTIFICATION_MATCH' || session.verification_status === 'VERIFIED_BY_NOTIFICATION'
+                ? 'PAYMENT NOTIFICATION MATCHED'
+                : 'STATUS: DEMO PAYMENT CONFIRMED'
+            }
+            tone="safe"
+          />
+          <Text style={{ color: colors.muted, fontSize: 11, fontWeight: '700' }}>
+            QR STATUS: EXPIRED · REASON: PAYMENT RECEIVED
+          </Text>
+          <Text style={{ color: colors.muted, fontSize: 11, textAlign: 'center' }}>
+            Manual demo / notification confirmation – not verified bank settlement.
+          </Text>
+          {session.received_amount_paise != null ? <Text style={{ color: colors.text, fontSize: 15, fontWeight: '800' }}>Amount: ₹{(session.received_amount_paise / 100).toFixed(2)}</Text> : null}
+          {session.transaction_id ? <Text selectable style={{ color: colors.muted, fontSize: 12 }}>Reference: {session.transaction_id}</Text> : null}
+          {session.payment_timestamp ? <Text style={{ color: colors.muted, fontSize: 12 }}>Confirmed at: {new Date(session.payment_timestamp).toLocaleString()}</Text> : null}
+          <PrimaryButton title="Generate New QR" onPress={() => void generate()} />
         </View>
       ) : session?.payment_status === 'EXPIRED' ? (
         <View style={{ alignItems: 'center', gap: 10, paddingVertical: 12 }}>
-          <Badge label="QR Expired" tone="warning" />
-          <PrimaryButton title="Regenerate QR" onPress={() => void generate()} />
+          <Badge label="QR CODE EXPIRED" tone="danger" />
+          <Text style={{ color: colors.muted, fontSize: 12, textAlign: 'center' }}>
+            This payment request is no longer active.
+          </Text>
+          <PrimaryButton title="GENERATE NEW QR" onPress={() => void generate()} />
+        </View>
+      ) : session?.payment_status === 'FAILED' ? (
+        <View style={{ alignItems: 'center', gap: 10, paddingVertical: 12 }}>
+          <Badge label="Payment Failed (Demo)" tone="danger" />
+          <PrimaryButton title="GENERATE NEW QR" onPress={() => void generate()} />
         </View>
       ) : displayQrValue ? (
         <View style={{ alignItems: 'center', gap: 12, paddingVertical: 8 }}>
@@ -270,12 +492,80 @@ export function UpiQrGenerator({
           {transactionReference.trim() ? <Text style={{ color: colors.muted, fontSize: 12 }}>Reference: {transactionReference.trim()}</Text> : null}
           {session ? (
             <>
-              <Badge label={`QR valid · ${countdownText}`} tone="primary" />
-              {merchantId ? (
+              <View style={{ width: '100%', alignItems: 'center', gap: 6, padding: 12, borderRadius: 12, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border }}>
+                <Text style={{ color: colors.muted, fontSize: 10, fontWeight: '800', letterSpacing: 1.4 }}>QR VALIDITY</Text>
+                <Text style={{ color: qrLifecycleLabel === 'EXPIRING SOON' ? colors.warning : colors.primary, fontSize: 28, fontWeight: '900', fontVariant: ['tabular-nums'] }}>
+                  {countdownText}
+                </Text>
+                <View style={{ width: '100%', height: 6, borderRadius: 3, backgroundColor: colors.surface, overflow: 'hidden' }}>
+                  <View style={{ width: `${Math.round(progressRatio * 100)}%`, height: 6, backgroundColor: qrLifecycleLabel === 'EXPIRING SOON' ? colors.warning : colors.primary }} />
+                </View>
+                <Badge label={qrLifecycleLabel} tone={qrLifecycleTone} />
+                <Text style={{ color: colors.muted, fontSize: 10 }}>
+                  Expires at: {new Date(session.expires_at).toLocaleTimeString()}
+                </Text>
+              </View>
+
+              {!confirmingReceipt ? (
+                <View style={{ width: '100%', gap: 6 }}>
+                  <PrimaryButton title="PAYMENT RECEIVED" onPress={() => setConfirmingReceipt(true)} />
+                  <Text style={{ color: colors.muted, fontSize: 10, textAlign: 'center' }}>
+                    Manual demo confirmation – not verified bank settlement.
+                  </Text>
+                </View>
+              ) : (
+                <View style={{ width: '100%', gap: 8, padding: 10, borderRadius: 10, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.warning }}>
+                  <Text style={{ color: colors.text, fontSize: 12, fontWeight: '700', textAlign: 'center' }}>
+                    Confirm manual demo payment? This is not verified by a bank.
+                  </Text>
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <View style={{ flex: 1 }}>
+                      <PrimaryButton title="Confirm Received" busy={confirmBusy} onPress={() => void handlePaymentReceived()} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <PrimaryButton title="Cancel" variant="secondary" onPress={() => setConfirmingReceipt(false)} />
+                    </View>
+                  </View>
+                </View>
+              )}
+
+              <View style={{ width: '100%', gap: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.border }}>
+                <Pressable
+                  onPress={() => setNotificationMonitoring((v) => !v)}
+                  style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4 }}
+                >
+                  <Text style={{ color: colors.text, fontSize: 12, fontWeight: '800' }}>
+                    Notification monitoring (opt-in prototype)
+                  </Text>
+                  <Badge label={notificationMonitoring ? 'ENABLED' : 'DISABLED'} tone={notificationMonitoring ? 'safe' : 'neutral'} />
+                </Pressable>
+                <Text style={{ color: colors.muted, fontSize: 11, lineHeight: 16 }}>
+                  Optional: Only payment-related notifications pasted here are checked. Expo Go cannot read Android OS notifications automatically without a native NotificationListenerService dev build.
+                </Text>
+                {notificationMonitoring ? (
+                  <>
+                    <Field
+                      label="Payment received notification"
+                      value={notificationText}
+                      onChangeText={setNotificationText}
+                      multiline
+                      placeholder="Received Rs.250.00 from customer@upi. UPI Ref: 435218901234"
+                    />
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
+                      <PrimaryButton title="Paste" variant="secondary" onPress={() => void pasteNotification()} />
+                      <PrimaryButton title="Sample notification" variant="secondary" onPress={fillSampleNotification} />
+                    </View>
+                    <PrimaryButton
+                      title="Extract & Verify Notification"
+                      variant="secondary"
+                      busy={verifyingNotification}
+                      onPress={() => void verifyNotification()}
+                    />
+                  </>
+                ) : null}
+              </View>
+              {merchantId && !session.session_id.startsWith('LOCAL-') ? (
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 7 }}>
-                  <PrimaryButton title="Demo successful" variant="secondary" onPress={() => {
-                    void api.demoConfirmQrSession(merchantId, session.session_id, 'SUCCESS').then(setSession).catch((cause) => setError(cause instanceof Error ? cause.message : 'Demo confirmation failed.'));
-                  }} />
                   <PrimaryButton title="Demo pending" variant="secondary" onPress={() => {
                     void api.demoConfirmQrSession(merchantId, session.session_id, 'PENDING').then(setSession).catch((cause) => setError(cause instanceof Error ? cause.message : 'Demo status update failed.'));
                   }} />

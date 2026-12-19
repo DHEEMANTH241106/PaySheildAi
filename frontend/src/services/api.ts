@@ -187,6 +187,7 @@ export const api = {
     transaction_reference?: string;
     description?: string;
     validity_minutes: number;
+    validity_seconds?: number;
     currency: string;
   }) =>
     request<QrPaymentSession>(
@@ -206,6 +207,13 @@ export const api = {
     request<QrPaymentSession>(
       `/api/v1/merchant/qr-sessions/${encodeURIComponent(sessionId)}/demo-confirm?scenario=${encodeURIComponent(scenario)}`,
       merchantRequest('POST', merchantId),
+      30_000,
+    ),
+
+  verifyQrNotification: (merchantId: string, sessionId: string, notificationText: string) =>
+    request<QrPaymentSession>(
+      `/api/v1/merchant/qr-sessions/${encodeURIComponent(sessionId)}/verify-notification`,
+      jsonRequest('POST', { notification_text: notificationText }, merchantId),
       30_000,
     ),
 
