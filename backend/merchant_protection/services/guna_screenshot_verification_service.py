@@ -314,6 +314,40 @@ def verify_payment_screenshot(
     record = record_query.first()
 
     if record is None:
+        pre_mismatches = []
+        if order is not None:
+            if abs(amount - (order.expected_amount_paise / 100.0)) > 0.01:
+                pre_mismatches.append("amount")
+            if receiver_upi.strip().casefold() != order.receiver_upi_id.strip().casefold():
+                pre_mismatches.append("receiver_upi_id")
+        else:
+            from merchant_protection.models import Merchant
+            merchant_row = db.query(Merchant).filter_by(merchant_id=merchant_id).first()
+            if merchant_row and receiver_upi.strip().casefold() != merchant_row.registered_upi_id.strip().casefold():
+                pre_mismatches.append("receiver_upi_id")
+
+        if pre_mismatches:
+            result["verification_status"] = "MISMATCH"
+            result["mismatched_fields"] = pre_mismatches
+            result["message"] = "Screenshot details do not match the merchant/order details, and no trusted payment record was found."
+            result["reasons"] = [
+                f"Screenshot field does not match expected merchant/order details: {field}."
+                for field in pre_mismatches
+            ]
+            payment_risk = _compute_payment_verification_risk("MISMATCH", pre_mismatches)
+            ml_assessment = _predict_screenshot_ml(
+                image_path, ocr_result, fields, missing_fields, None, pre_mismatches, image_security
+            )
+            result["ml_assessment"] = ml_assessment
+            combined_score = max(payment_risk["risk_score"], float(image_security["risk_score"]))
+            if ml_assessment.get("model_loaded"):
+                combined_score = max(65.0, round(0.70 * combined_score + 0.30 * float(ml_assessment["ml_score"]), 2))
+            result["payment_verification_risk"] = payment_risk
+            result["risk_score"] = combined_score
+            result["risk_level"] = _risk_level_from_score(combined_score)
+            result["recommended_action"] = STATUS_ACTIONS["MISMATCH"]
+            return result
+
         result["verification_status"] = "NOT_FOUND"
         result["message"] = "No matching trusted payment record was found."
         result["reasons"] = [
