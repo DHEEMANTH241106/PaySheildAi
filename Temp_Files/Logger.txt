@@ -1,0 +1,3 @@
+- [2026-12-11] Fixed Pydantic `request.dict()` deprecation warning in API router by switching to `model_dump()`.
+- [2026-12-11] Resolved `UserWarning` in ML inference by correctly passing `pd.DataFrame` with feature names to the `RandomForestClassifier` in `ModelService`.
+- [2026-12-11] Retrained ML model and verified all tests pass with no warnings.

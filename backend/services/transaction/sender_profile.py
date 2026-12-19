@@ -50,6 +50,8 @@ class SenderProfileService:
                 .first()
             )
 
+        user_id = user.id
+
         transactions = (
             db.query(Transaction)
             .filter(Transaction.sender_id == user.id)

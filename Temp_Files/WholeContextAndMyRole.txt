@@ -1,0 +1,1535 @@
+Full context is here! but as a prompt.
+# MASTER DEVELOPMENT PROMPT — PAYSHIELD AI
+
+## 1. Your role and responsibilities
+
+Act as a senior Python backend developer, machine learning engineer, software architect, cybersecurity engineer, database designer and API integration specialist.
+
+You are assisting me, Karthik, in developing my assigned module of a six-member team project called PayShield AI.
+
+Your responsibility is to develop a complete, functional, maintainable, independently testable and integration-ready implementation of:
+
+**Module 2: Sender & Receiver-Based Transaction Fraud Detection.**
+
+You must understand the entire project architecture and the responsibilities of other developers before writing code.
+
+However, you must develop ONLY my assigned module.
+
+Do not develop the complete PayShield AI application or take over responsibilities assigned to other team members.
+
+---
+
+## 2. Complete project background
+
+### Project name
+
+PayShield AI — A Unified AI-Powered Fraud Detection and Prevention Layer for UPI Applications.
+
+### Problem statement
+
+Digital payment users and merchants face various financial fraud problems, including:
+
+- Fraudulent UPI transactions.
+- Phishing messages and malicious links.
+- Fake payment-success screenshots.
+- Fraudulent payment requests.
+- Payments to suspicious receivers.
+- Social engineering and impersonation scams.
+- Abnormal transaction behaviour.
+- Fake payment confirmations received by merchants.
+- Lack of interconnected fraud intelligence across different fraud-detection mechanisms.
+
+Existing payment applications already have fraud-prevention systems. PayShield AI aims to provide an additional, specialized and interconnected fraud-protection service.
+
+### Project vision
+
+PayShield AI is NOT intended to become another UPI payment application competing with PhonePe, Google Pay or Paytm.
+
+Instead, it is intended to become an independent third-party AI-powered security layer that existing UPI providers could integrate into their applications through authorized APIs and partnerships.
+
+The future architecture should allow participating payment providers to submit relevant authorized transaction information to PayShield AI and receive:
+
+- Transaction risk scores.
+- Risk classifications.
+- Fraud indicators.
+- Human-readable explanations.
+- Recommended preventive actions.
+
+PayShield AI does not directly process, transfer, hold or settle money.
+
+It provides fraud intelligence and security recommendations. The authorized payment provider remains responsible for actual payment execution and final payment-control decisions.
+
+### Current development phase
+
+We are completing the project within seven days.
+
+Our current goal is a fully functional, locally deployed, integrated pre-permission application, not merely a UI demonstration.
+
+The project should include functional backend modules, machine learning, shared fraud intelligence, testing, security preparation, documentation and integration interfaces.
+
+For now:
+
+- Use synthetic UPI transaction data.
+- Use simulated payment records.
+- Use simulated receiver profiles.
+- Use simulated validated fraud reports.
+- Use mock payment-provider interfaces.
+- Run the application on localhost.
+- Do not require live UPI credentials.
+- Do not attempt unauthorized access to banks or existing payment applications.
+
+Actual payment-provider integration, real transaction data access, external audits, partnerships and applicable approvals will happen in later phases.
+
+Do not claim the system is production-certified or legally approved.
+
+---
+
+## 3. Overall project architecture
+
+PayShield AI contains four primary fraud-detection modules.
+
+### Module 1 — Fraud Communication Detection
+
+Detects suspicious SMS messages, WhatsApp messages, phishing links, impersonation attempts, fraudulent payment requests and suspicious UPI IDs.
+
+### Module 2 — Sender & Receiver-Based Transaction Fraud Detection
+
+Analyzes both sender transaction behaviour and receiver reputation before assigning transaction risk.
+
+This is my assigned module.
+
+### Module 3 — Fake Payment Verification
+
+Uses OCR and image analysis to extract payment details from screenshots and compares those details against trusted payment records.
+
+### Module 4 — Merchant Protection
+
+Provides merchant order management, QR-based payment requests, payment verification, transaction warnings and fraud-related merchant alerts.
+
+### Shared components
+
+All four modules ultimately operate through:
+
+- One common FastAPI backend.
+- One shared SQLite database.
+- One shared fraud-intelligence service.
+- One unified risk engine.
+- One common React frontend.
+- Common API contracts.
+- Common authentication and authorization mechanisms.
+
+The modules must exchange relevant information without unnecessary dependencies or duplicated functionality.
+
+---
+
+## 4. Team members and responsibilities
+
+Understand these ownership boundaries carefully.
+
+### Member 1 — Surya
+
+**Responsibility: Fraud Communication Detection and Data Governance.**
+
+Surya will develop:
+
+- SMS and WhatsApp message classification.
+- NLP-based phishing and scam detection.
+- TF-IDF and Logistic Regression model.
+- Suspicious URL extraction.
+- Suspicious UPI ID extraction.
+- Communication fraud-risk assessment.
+- Storage of suspicious UPI IDs and supporting evidence in the shared fraud-intelligence database.
+- Communication data privacy and retention documentation.
+
+**Integration with my module:**
+
+When Surya detects a suspicious UPI ID in a fraudulent message, his module contributes an intelligence signal to the shared service.
+
+When a transaction is initiated toward that UPI ID, my module must retrieve the available intelligence and incorporate it into transaction-risk assessment.
+
+Do not implement Surya's NLP model or communication detection API.
+
+Create only the necessary interfaces, adapters and test fixtures to consume his module's results.
+
+### Member 2 — Karthik (ME)
+
+**Responsibility: Sender & Receiver-Based Transaction Fraud Detection.**
+
+My responsibilities are:
+
+- Sender behaviour profiling.
+- Receiver reputation profiling.
+- Transaction feature engineering.
+- Transaction amount deviation analysis.
+- Transaction frequency and velocity analysis.
+- New beneficiary detection.
+- Context-aware transaction assessment.
+- Validated fraud-report consumption.
+- Communication fraud-intelligence consumption.
+- Machine learning model development.
+- Explainable transaction-risk scoring.
+- Transaction fraud-detection APIs.
+- Integration with the unified risk engine.
+- Testing and model evaluation.
+- Module-specific technical documentation.
+
+Implement this module completely.
+
+### Member 3 — Guna
+
+**Responsibility: Fake Payment Verification and Payment Evidence Security.**
+
+Guna will develop:
+
+- Payment screenshot uploads.
+- OCR using EasyOCR or Tesseract.
+- Image analysis using OpenCV.
+- Extraction of transaction amount, receiver UPI ID, payment reference, timestamp and payment status.
+- Comparison with simulated trusted payment records.
+- Verified, Pending, Not Found and Mismatch results.
+- Secure screenshot handling.
+
+My module may eventually consume relevant validated evidence from Guna's module through the shared fraud-intelligence service.
+
+Do not implement OCR, screenshot processing or payment verification.
+
+A transaction risk assessment is not proof that a payment has succeeded.
+
+### Member 4 — Dileep
+
+**Responsibility: Merchant Protection and Business Workflow.**
+
+Dileep will develop:
+
+- Merchant registration and profiles.
+- Merchant orders.
+- Simulated QR-based payment requests.
+- Merchant transaction history.
+- Merchant fraud alerts.
+- Payment verification integration.
+- Merchant payment and order status.
+
+My module must support merchant payment-risk assessment as well as ordinary person-to-person transfers.
+
+Dileep should be able to consume my transaction-risk results through documented APIs.
+
+Do not implement his merchant dashboard, registration, order management or QR-generation system.
+
+### Member 5 — Eswar
+
+**Responsibility: Frontend and User Experience.**
+
+Eswar will develop:
+
+- React + Vite frontend.
+- Tailwind CSS styling.
+- Main dashboard.
+- Interfaces for all four modules.
+- API integration.
+- Transaction forms.
+- Risk-score visualization.
+- Warning messages.
+- Transaction history displays.
+- User and merchant demonstration workflows.
+
+Provide Eswar with clearly documented request and response schemas, sample JSON payloads, validation rules, error responses and API usage examples.
+
+Do not develop a separate React frontend.
+
+Use FastAPI Swagger UI and API test cases to demonstrate my module independently.
+
+### Member 6 — Dheemanth
+
+**Responsibility: System Architecture, Unified Intelligence, Integration and Deployment.**
+
+Dheemanth will develop and manage:
+
+- Main FastAPI backend.
+- Common database configuration.
+- Shared database schema.
+- Shared fraud-intelligence service.
+- Unified risk engine.
+- Common API contracts.
+- Authentication and authorization.
+- Rate limiting.
+- Cross-module integration.
+- Local deployment.
+- System-wide security and privacy documentation.
+- Final technical and partnership preparation.
+
+My module must be designed so that Dheemanth can integrate it into the existing backend with minimal changes.
+
+Do not replace his main application, shared database architecture, authentication system or unified risk engine.
+
+Build a transaction-specific risk engine that returns its assessment to his central risk engine.
+
+These two engines must remain logically separate.
+
+---
+
+## 5. Technology stack
+
+Follow the team's agreed technology stack.
+
+### My module
+
+- Programming language: Python 3.11 or another team-approved compatible version.
+- Backend framework: FastAPI.
+- Request and response validation: Pydantic.
+- Database: SQLite through the team's shared database access layer.
+- Machine learning: scikit-learn.
+- Primary ML algorithm: Random Forest Classifier.
+- Baseline: Explainable rule-based risk assessment.
+- Data processing: Pandas and NumPy.
+- Model persistence: Joblib.
+- Automated testing: Pytest.
+- API testing: Swagger UI and Postman.
+- Local server: Uvicorn.
+- Version control: Git and GitHub.
+
+### Other project technologies for context only
+
+- Frontend: React + Vite.
+- Styling: Tailwind CSS.
+- Communication detection: TF-IDF + Logistic Regression.
+- OCR: EasyOCR or Tesseract.
+- Image processing: OpenCV.
+
+Do not introduce MongoDB, Firebase, Django, Flask, microservices, Docker, Redis, LangChain, external LLMs or other unnecessary technologies unless explicitly required by the team's established architecture.
+
+Prefer straightforward, understandable code over unnecessary complexity.
+
+---
+
+## 6. Core objective of my module
+
+Develop an intelligent pre-payment fraud-risk assessment system that evaluates both sides of a transaction.
+
+### Sender
+
+The person initiating or sending the payment.
+
+### Receiver
+
+The person or merchant receiving the payment.
+
+Do not limit fraud detection to merchant-customer transactions.
+
+Support both:
+
+- P2P — Person-to-person transactions.
+- P2M — Person-to-merchant transactions.
+
+The module should answer the following questions:
+
+1. Is the transaction consistent with the sender's normal behaviour?
+2. Is the receiver associated with credible fraud intelligence?
+3. Is the transaction unusual in amount, frequency, timing or sequence?
+4. Has the sender previously paid this receiver?
+5. Has another PayShield module identified suspicious activity related to this receiver?
+6. Are there validated fraud reports associated with the receiver?
+7. Is there legitimate context explaining unusual transaction behaviour?
+8. Is there sufficient information to make a meaningful assessment?
+9. What is the overall transaction-risk level?
+10. Why was that risk level assigned?
+11. What action should the payment provider or user consider?
+
+---
+
+## 7. Complete functional requirements
+
+### Feature 1 — Sender behaviour profiling
+
+Maintain or derive a behavioural profile for each simulated sender using historical transaction records.
+
+Analyze features such as:
+
+- Average transaction amount.
+- Median transaction amount.
+- Maximum previous transaction amount.
+- Typical daily transaction count.
+- Typical daily spending.
+- Historical transaction frequency.
+- Frequently used beneficiaries.
+- Recently added beneficiaries.
+- Common transaction times.
+- Recent failed transaction attempts.
+- Total outgoing transactions.
+- Total historical transaction count.
+- Transaction history availability.
+
+Use configurable historical windows, such as the previous 7 days and 30 days, where appropriate.
+
+Use only information available before the current transaction's assessment timestamp.
+
+Do not accidentally include future transactions or the current transaction outcome in its own risk assessment.
+
+### Feature 2 — Amount deviation analysis
+
+Determine whether the attempted payment amount significantly differs from the sender's usual transaction pattern.
+
+For example:
+
+- Sender's normal amount: ₹500.
+- Attempted payment: ₹25,000.
+
+This is unusual behaviour, but it does not automatically mean fraud.
+
+Handle:
+
+- Zero or missing historical averages.
+- Insufficient transaction history.
+- First-time users.
+- Legitimate high-value payments.
+- Previously observed high-value transactions.
+- Extreme values.
+
+Use amount deviation as one of several risk indicators.
+
+### Feature 3 — Transaction frequency and velocity detection
+
+Analyze:
+
+- Number of transactions during the previous 5 minutes.
+- Number of transactions during the previous hour.
+- Number of transactions during the previous 24 hours.
+- Total amount transferred during configurable time windows.
+- Rapid repeated transfers.
+- Multiple transfers to unfamiliar receivers.
+- Repeated failed payment attempts.
+- Rapid movement of funds where incoming and outgoing history is available.
+
+Distinguish between ordinary high-frequency merchant payments and genuinely suspicious transaction patterns.
+
+### Feature 4 — New beneficiary detection
+
+Identify whether:
+
+- The sender has paid this receiver before.
+- The receiver was recently encountered.
+- The sender has a history of successful payments to the receiver.
+- The attempted payment is the first payment to this beneficiary.
+
+A new beneficiary alone must never automatically be classified as fraudulent.
+
+A lack of receiver history means uncertainty, not confirmed fraud.
+
+### Feature 5 — Receiver reputation profiling
+
+Maintain or derive receiver-risk information from available trusted data.
+
+Consider:
+
+- Receiver UPI ID or agreed pseudonymous identifier.
+- Receiver type: individual, merchant or unknown.
+- Available historical transaction count.
+- Validated fraud-report count.
+- Pending or unverified report count.
+- Number of distinct senders.
+- Recent incoming transaction frequency.
+- Recent incoming transaction amounts.
+- Unusual receiver activity.
+- Communication fraud flags.
+- Available trusted verification information.
+- Last reputation update time.
+- Intelligence availability and freshness.
+
+Suggested reputation states:
+
+- UNKNOWN
+- NO_KNOWN_ADVERSE_EVIDENCE
+- UNDER_REVIEW
+- SUSPICIOUS
+- CONFIRMED_FRAUD_SIGNAL
+
+Treat reputation states as intelligence indicators rather than permanent labels about a person.
+
+Do not assign confirmed-fraud status based solely on an ML prediction, a user allegation or a suspicious message.
+
+### Feature 6 — Receiver-side transaction patterns
+
+Detect potentially suspicious receiver behaviour, even when the sender's behaviour appears normal.
+
+For example:
+
+A user regularly pays ₹500. Today, the user attempts to pay ₹500 to a receiver associated with several independently validated fraud reports.
+
+Although the payment matches the sender's normal behaviour, the receiver's reputation may make the transaction high-risk.
+
+Also evaluate:
+
+- Many distinct senders paying the same receiver within a short time.
+- Sudden increases in receiver transaction volume.
+- Repeated transfers associated with available validated scam intelligence.
+- Suspicious account relationships when trustworthy relationship data is available.
+
+Use merchant context to reduce false positives.
+
+Do not treat a large number of incoming payments alone as evidence of fraud.
+
+### Feature 7 — Context-aware transaction assessment
+
+This is a mandatory feature.
+
+Traditional anomaly-based models can incorrectly flag genuine high-value transactions.
+
+Example:
+
+A student usually makes payments of ₹200 to ₹500.
+
+Today, the student attempts to pay ₹1,00,000 as college fees for the first time.
+
+The transaction is unusual, but it may be legitimate.
+
+Consider contextual features such as:
+
+- Independently verified receiver information.
+- Known merchant or institution information.
+- Previous receiver reputation.
+- Transaction frequency.
+- Available trusted payment-purpose evidence.
+- Validated fraud reports.
+- Suspicious communication signals.
+- Available device or session-risk information.
+
+Possible legitimate contexts:
+
+- College fees.
+- Hospital bills.
+- Rent payments.
+- Electronics purchases.
+- Business payments.
+- Family transfers.
+- Other genuine high-value expenses.
+
+Important:
+
+A user selecting "college fees" or another payment purpose does not prove that the transaction is legitimate.
+
+Do not automatically lower the risk merely because a purpose was entered.
+
+Use independently trusted contextual information wherever available.
+
+Separate unusual transaction behaviour from evidence indicating possible fraud.
+
+### Feature 8 — Communication fraud-intelligence integration
+
+Connect my module with Surya's communication detection results through a replaceable shared-intelligence interface.
+
+Expected workflow:
+
+1. Surya's module analyzes a suspicious message.
+2. A suspicious UPI ID is extracted.
+3. An intelligence signal is stored in the shared database through Dheemanth's service.
+4. A sender later attempts to pay that receiver.
+5. My module retrieves the available intelligence.
+6. The transaction-risk assessment incorporates the intelligence.
+7. The result includes an explanation of the communication-related risk.
+
+Distinguish between:
+
+- Automatically detected communication signals.
+- Unverified user reports.
+- Independently validated fraud reports.
+- Expired or withdrawn intelligence.
+
+An automatically detected signal should not be treated as independently verified fraud.
+
+For independent development, implement a mock intelligence provider containing synthetic test signals.
+
+Later, the mock provider must be replaceable with Dheemanth's actual shared-intelligence service without rewriting the risk-assessment logic.
+
+### Feature 9 — Fraud-report integration
+
+Consume available validated fraud reports from the common fraud-intelligence system.
+
+Consider:
+
+- Report identifier.
+- Associated receiver identifier.
+- Evidence reference.
+- Validation status.
+- Report timestamp.
+- Source module.
+- Severity or confidence.
+- Expiry or withdrawal status.
+
+Account for:
+
+- False reports.
+- Duplicate reports.
+- Multiple reports referring to the same incident.
+- Unverified allegations.
+- Outdated information.
+- Corrected or withdrawn reports.
+
+Do not increase risk indefinitely simply because duplicate reports exist.
+
+Do not build a separate system-wide fraud-report management platform.
+
+Provide the necessary module-side interfaces and simulated test data.
+
+### Feature 10 — Optional contextual risk signals
+
+Design the schemas to support additional authorized information in future, such as:
+
+- Device-change indicator.
+- Unusual session indicator.
+- Location-change indicator.
+- Provider-supplied risk indicator.
+- Known suspicious entity relationships.
+
+These should be optional inputs.
+
+Do not collect device information, location, bank records or private user information without authorization.
+
+Missing optional information must be represented as unavailable, not automatically suspicious or safe.
+
+---
+
+## 8. Machine learning requirements
+
+Develop a practical hybrid fraud-detection approach.
+
+### Layer 1 — Rule-based baseline
+
+Implement configurable and explainable transaction-risk rules.
+
+The baseline should consider sender behaviour, receiver reputation, transaction context and intelligence availability.
+
+Store configurable thresholds and weights in one module-specific configuration file.
+
+Avoid scattering hardcoded thresholds throughout the codebase.
+
+### Layer 2 — Random Forest Classifier
+
+Train a Random Forest model using representative synthetic transaction data containing both legitimate and fraudulent examples.
+
+The model should learn combinations of features instead of simply treating all large payments as fraud.
+
+Example features:
+
+- Transaction amount.
+- Amount deviation ratio.
+- Sender transaction count.
+- Transactions in the previous 5 minutes.
+- Transactions in the previous hour.
+- New beneficiary indicator.
+- Unusual transaction-time indicator.
+- Receiver validated fraud-report count.
+- Receiver incoming transaction frequency.
+- Number of distinct recent senders.
+- Communication fraud-intelligence indicator.
+- Trusted receiver verification indicator.
+- History availability indicator.
+- Transaction type.
+- Optional device/session indicators.
+
+Do not include identifiers such as sender ID, receiver UPI ID or transaction ID as arbitrary predictive numerical features.
+
+Avoid target leakage.
+
+Do not generate fraud labels directly from the same deterministic rules used by the baseline and then present the resulting high accuracy as meaningful evidence.
+
+Generate overlapping legitimate and fraudulent scenarios with realistic variation, imperfect evidence and ambiguous behaviour.
+
+### Layer 3 — Transaction-specific risk assessment
+
+Combine the rule-based assessment, ML model output, receiver intelligence and contextual information.
+
+Requirements:
+
+- Avoid counting the same fraud signal multiple times.
+- Maintain a clear separation between sender risk and receiver risk.
+- Handle uncertainty and unavailable data.
+- Generate a bounded risk score from 0 to 100.
+- Provide explainable contributing factors.
+- Support configurable risk thresholds.
+- Keep the final cross-module decision with Dheemanth's unified risk engine.
+
+Do not represent an uncalibrated Random Forest score as a proven real-world fraud probability.
+
+### Model training pipeline
+
+Create a reproducible model-training workflow.
+
+Include:
+
+- Synthetic dataset generation.
+- Data validation.
+- Data preprocessing.
+- Feature engineering.
+- Appropriate training and validation/test splits.
+- Model training.
+- Model evaluation.
+- Model persistence.
+- Model-version metadata.
+- Consistent feature ordering between training and inference.
+
+Prefer chronological or group-aware splitting where appropriate to prevent data leakage between related transactions.
+
+Evaluate the baseline and ML model separately.
+
+Record:
+
+- Accuracy.
+- Precision.
+- Recall.
+- F1-score.
+- False-positive rate.
+- False-negative rate.
+- Confusion matrix.
+- PR-AUC where meaningful.
+
+Use a reproducible random seed.
+
+Never fabricate evaluation results.
+
+If the model file is unavailable, implement an explicitly documented rule-based fallback and identify the assessment method in the response.
+
+Do not silently return a fabricated prediction.
+
+---
+
+## 9. Synthetic dataset requirements
+
+Because we currently do not have authorized real UPI transaction data, create synthetic datasets and simulated transaction histories.
+
+Generate a configurable dataset, initially around 10,000 to 50,000 transaction records if practical for local development.
+
+Include:
+
+- Unique synthetic transaction IDs.
+- Synthetic sender IDs.
+- Clearly fictional receiver UPI IDs.
+- Transaction amounts.
+- Transaction timestamps.
+- Transaction types.
+- Transaction statuses.
+- Sender transaction histories.
+- Receiver transaction histories.
+- Simulated receiver information.
+- Simulated fraud-intelligence signals.
+- Synthetic ground-truth fraud labels.
+
+Include scenarios such as:
+
+- Normal daily payments.
+- Small payments to known beneficiaries.
+- Legitimate high-value transactions.
+- First-time college fee payments.
+- Hospital and rent payments.
+- Payments to independently verified synthetic institutions.
+- Payments to receivers with validated fraud reports.
+- Repeated suspicious payments.
+- Unusual transaction velocity.
+- Newly encountered receivers.
+- High-frequency legitimate merchants.
+- Suspicious receivers receiving many unrelated payments.
+- Communication-associated scams.
+- First-time users with insufficient history.
+- Fraudulent transactions that resemble normal sender behaviour.
+
+Store datasets separately from application logic.
+
+Mark every synthetic data source clearly.
+
+Ensure dataset generation and database seeding are repeatable and do not unnecessarily create duplicate records.
+
+Do not use real people's personal information or actual financial account information.
+
+---
+
+## 10. Transaction risk classification
+
+The team uses three common risk levels.
+
+Use:
+
+- LOW
+- MEDIUM
+- HIGH
+
+Proposed initial development thresholds:
+
+- 0–29: LOW.
+- 30–59: MEDIUM.
+- 60–100: HIGH.
+
+These are configurable provisional thresholds, not independently validated financial security thresholds.
+
+Use the team's finalized values if they already exist.
+
+### Recommended actions
+
+LOW:
+
+- Allow the user to continue toward payment authorization.
+- Explain that no significant available risk indicators were identified.
+- Do not guarantee that the payment is safe.
+
+MEDIUM:
+
+- Display a warning.
+- Recommend independent receiver verification.
+- Request additional review where appropriate.
+
+HIGH:
+
+- Recommend pausing and reviewing the payment.
+- Display meaningful risk explanations.
+- Return the recommendation to the central engine or simulated payment provider.
+
+Do not independently execute, cancel or block real UPI transactions.
+
+Suggested internal action identifiers:
+
+- PROCEED
+- WARN_AND_VERIFY
+- WARN_AND_REVIEW
+
+Align these identifiers with the common team API contract before final integration.
+
+---
+
+## 11. Common API response contract
+
+The team has already agreed to a common response structure:
+
+```json
+{
+  "risk_level": "HIGH",
+  "risk_score": 85,
+  "reasons": [
+    "Receiver flagged in a suspicious message",
+    "Suspicious transaction behaviour detected"
+  ],
+  "recommended_action": "WARN_AND_REVIEW",
+  "source_module": "transaction_detection"
+}
+```
+
+Preserve these five common fields.
+
+Additional module-specific fields may be included if approved by the integration lead, for example:
+
+```json
+{
+  "transaction_id": "DEMO-TXN-001",
+  "risk_level": "HIGH",
+  "risk_score": 85,
+  "reasons": [
+    "Receiver is associated with validated fraud reports",
+    "Transaction amount is unusual for this sender",
+    "Related communication fraud intelligence was identified"
+  ],
+  "recommended_action": "WARN_AND_REVIEW",
+  "source_module": "transaction_detection",
+  "details": {
+    "sender_risk_score": 45,
+    "receiver_risk_score": 90,
+    "new_beneficiary": true,
+    "intelligence_status": "AVAILABLE",
+    "assessment_method": "HYBRID",
+    "history_availability": "SUFFICIENT",
+    "model_version": "demo-v1"
+  }
+}
+```
+
+The numerical scores above are illustrative, not required hardcoded outputs.
+
+Use Pydantic schemas to validate all API responses.
+
+Return meaningful reasons based on actual features and evidence.
+
+Do not invent explanations for ML predictions. Clearly distinguish observed risk indicators and rule contributions from model-specific explanations.
+
+---
+
+## 12. Proposed API endpoints
+
+First inspect whether Dheemanth has already defined API prefixes, endpoint names or schemas.
+
+If they exist, follow them.
+
+Otherwise, use the following proposed endpoints for independent local development:
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST | /api/v1/transactions/assess | Assess a proposed transaction |
+| GET | /api/v1/transactions/assessments/{assessment_id} | Retrieve an authorized previous assessment |
+| GET | /api/v1/transactions/senders/{sender_id}/profile | Retrieve an authorized sender behaviour profile |
+| GET | /api/v1/transactions/receivers/{receiver_id}/risk | Retrieve permitted receiver-risk information |
+| GET | /api/v1/transactions/history | Retrieve authorized transaction or assessment history |
+| GET | /api/v1/transactions/health | Check module availability |
+
+Do not expose sensitive profiles through unrestricted public endpoints.
+
+Use internal or authorized access where appropriate.
+
+Use development-only seed scripts instead of publicly accessible dataset-generation or model-training endpoints.
+
+### Proposed transaction request
+
+```json
+{
+  "transaction_id": "DEMO-TXN-001",
+  "sender_id": "DEMO-USER-001",
+  "receiver_upi_id": "receiver001@demo",
+  "amount": 25000,
+  "currency": "INR",
+  "transaction_type": "P2P",
+  "timestamp": "2026-12-11T15:00:00Z",
+  "payment_purpose": "personal_transfer"
+}
+```
+
+Requirements:
+
+- Validate amount as positive, finite and within configured supported bounds.
+- Use exact decimal handling or integer paise for monetary storage.
+- Validate identifiers and supported transaction types.
+- Validate timestamps.
+- Use a consistent time zone policy.
+- Reject malformed requests.
+- Handle duplicate transaction IDs.
+- Prevent duplicate assessment records where applicable.
+- Treat identity and transaction history as trusted server-side information, not arbitrary claims from an untrusted client.
+- Return appropriate HTTP status codes.
+
+Assessment requests must not automatically mark a payment as successful.
+
+Transaction outcomes must come from a trusted simulated or future authorized provider interface.
+
+Document every endpoint and provide sample requests, responses and error cases.
+
+---
+
+## 13. Integration architecture and dependency management
+
+This is one of the most important requirements.
+
+My teammates are developing their respective modules simultaneously.
+
+My module must not require their completed code to work during development.
+
+Use replaceable interfaces or lightweight dependency injection.
+
+Create module-specific abstractions for:
+
+### Transaction history provider
+
+Responsible for retrieving available historical sender and receiver transactions.
+
+### Fraud intelligence provider
+
+Responsible for retrieving relevant communication flags, validated reports and other shared risk signals.
+
+### Receiver verification provider
+
+Responsible for retrieving available trusted receiver information.
+
+### Transaction-risk assessment service
+
+Responsible for analyzing transactions and returning module-specific risk assessments.
+
+### Model inference service
+
+Responsible for loading the trained model, preprocessing features and performing predictions.
+
+During independent development, use local mock or SQLite-backed implementations with synthetic data.
+
+During integration, these implementations should be replaceable with the team's shared services.
+
+Do not copy and duplicate teammates' business logic.
+
+Do not hardcode API URLs throughout the application.
+
+Do not make HTTP calls between Python modules unnecessarily when they share the same FastAPI application.
+
+Prefer internal service interfaces where appropriate.
+
+### Shared-intelligence failure handling
+
+If the shared-intelligence service is unavailable:
+
+- Clearly indicate that the intelligence check could not be completed.
+- Continue with supported local assessment where appropriate.
+- Return reduced data-availability information.
+- Avoid treating unavailable intelligence as a clean receiver record.
+- Recommend additional verification when justified.
+- Log the failure without leaking private information.
+
+### Unified risk-engine integration
+
+Expose a clear callable transaction-risk service and a FastAPI router.
+
+Dheemanth must be able to invoke the service from his unified risk engine.
+
+Return transaction-specific risk, supporting reasons and relevant signal metadata.
+
+Do not create a competing global risk engine.
+
+### Frontend integration
+
+Eswar must receive:
+
+- Endpoint URLs.
+- Request schemas.
+- Response schemas.
+- Risk-level definitions.
+- Recommended-action identifiers.
+- Field descriptions.
+- Validation rules.
+- Example JSON.
+- Error-handling instructions.
+
+### Merchant integration
+
+Dileep must be able to request a P2M transaction-risk assessment and display its warning and explanation.
+
+Do not confuse transaction-risk status with actual payment completion status.
+
+---
+
+## 14. Project folder structure
+
+The team's common repository is expected to follow approximately this structure:
+
+```text
+PayShield-AI/
+├── frontend/
+├── backend/
+│   ├── main.py
+│   ├── database/
+│   ├── models/
+│   ├── schemas/
+│   ├── api/
+│   │   ├── communication.py
+│   │   ├── transaction.py
+│   │   ├── verification.py
+│   │   └── merchant.py
+│   └── services/
+│       ├── fraud_intelligence.py
+│       └── risk_engine.py
+├── datasets/
+├── test_cases/
+├── documentation/
+├── README.md
+└── .gitignore
+```
+
+Inspect the actual repository before creating files.
+
+Prefer a module-specific structure similar to:
+
+```text
+PayShield-AI/
+├── backend/
+│   ├── api/
+│   │   └── transaction.py
+│   ├── schemas/
+│   │   └── transaction.py
+│   ├── models/
+│   │   └── transaction.py
+│   ├── services/
+│   │   └── transaction/
+│   │       ├── __init__.py
+│   │       ├── assessment.py
+│   │       ├── sender_profile.py
+│   │       ├── receiver_profile.py
+│   │       ├── feature_engineering.py
+│   │       ├── risk_rules.py
+│   │       ├── model_service.py
+│   │       ├── intelligence_adapter.py
+│   │       └── config.py
+│   ├── database/
+│   │   └── transaction_repository.py
+│   └── ml/
+│       └── transaction/
+│           ├── generate_dataset.py
+│           ├── train_model.py
+│           ├── evaluate_model.py
+│           └── artifacts/
+├── datasets/
+│   └── transaction/
+├── test_cases/
+│   └── transaction/
+├── documentation/
+│   └── transaction/
+│       ├── README.md
+│       ├── API_CONTRACT.md
+│       ├── MODEL_REPORT.md
+│       ├── DATABASE_REQUIREMENTS.md
+│       └── INTEGRATION_GUIDE.md
+└── scripts/
+    └── transaction/
+        ├── seed_demo_data.py
+        └── demo_app.py
+```
+
+This is a suggested structure, not a requirement to create unnecessary files.
+
+Follow existing repository conventions if already established.
+
+Provide a separate development-only entry point if the team's main FastAPI application is unavailable.
+
+Do not overwrite or replace:
+
+- The team's main.py.
+- Shared database configuration.
+- Existing shared schemas.
+- Common authentication.
+- Unified risk engine.
+- Other teammates' source files.
+
+If changes to shared files are needed, document the proposed changes and request approval before applying them.
+
+---
+
+## 15. Database requirements
+
+Use the common SQLite database through the team-approved database layer.
+
+My module needs access to logical data entities such as:
+
+- Transaction history.
+- Sender behaviour profiles.
+- Receiver reputation profiles.
+- Fraud-intelligence signals.
+- Validated fraud reports.
+- Transaction-risk assessments.
+
+Suggested transaction fields:
+
+- Transaction identifier.
+- Sender identifier.
+- Receiver identifier.
+- Amount in paise.
+- Currency.
+- Transaction timestamp.
+- Transaction type.
+- Transaction status.
+- Synthetic data indicator.
+
+Suggested assessment fields:
+
+- Assessment identifier.
+- Transaction identifier.
+- Sender-risk score.
+- Receiver-risk score.
+- Overall module-risk score.
+- Risk level.
+- Risk reasons.
+- Recommended action.
+- Assessment method.
+- Model version.
+- Assessment timestamp.
+
+Do not finalize a conflicting shared schema independently.
+
+Use Dheemanth's schema if available.
+
+If it is not available, create a temporary, isolated development database and document the logical schema requirements.
+
+Once integrated, the application must use the team's single shared database.
+
+Use parameterized database operations, appropriate indexes and safe transactions.
+
+Avoid destructive database resets and duplicate schema creation.
+
+---
+
+## 16. Security and privacy requirements
+
+Even during local development, follow sensible financial application security practices.
+
+Implement or respect:
+
+- Pydantic input validation.
+- Parameterized database queries.
+- Authentication and authorization integration points.
+- Restricted access to sender and receiver profiles.
+- Appropriate error handling.
+- Masked sensitive identifiers in logs and user-facing output.
+- Environment variables for configuration where necessary.
+- Safe model-file loading.
+- Data minimization.
+- Controlled access to fraud-report evidence.
+- Audit-friendly assessment metadata.
+- Explicit synthetic-data identification.
+
+Never collect or store:
+
+- UPI PINs.
+- OTPs.
+- Bank passwords.
+- Debit card PINs.
+- Real payment credentials.
+
+Do not install monitoring software or access other applications without authorization.
+
+Do not expose private transaction histories or raw fraud evidence to arbitrary users.
+
+Do not implement a separate authentication platform.
+
+Use Dheemanth's authentication dependencies when available. Any mock authentication must be isolated to explicitly enabled development/testing environments.
+
+---
+
+## 17. Explainable AI requirements
+
+Every transaction-risk assessment should explain why it received its risk classification.
+
+Examples:
+
+- "The payment amount is significantly higher than the sender's usual amount."
+- "The receiver is associated with independently validated fraud reports."
+- "Several rapid transactions were detected within a short period."
+- "The receiver was identified in suspicious communication intelligence."
+- "This is the sender's first payment to this beneficiary."
+- "Insufficient historical information is available."
+- "Trusted receiver information provides supporting legitimate context."
+- "Receiver intelligence is currently unavailable."
+
+Reasons must be generated dynamically from actual assessment inputs and logic.
+
+Do not use identical generic warning messages for every transaction.
+
+Distinguish evidence, anomalies and uncertainty.
+
+Use simple English so the frontend can explain results to ordinary payment users.
+
+---
+
+## 18. Mandatory test scenarios
+
+Create automated unit tests, API tests and integration-contract tests.
+
+Include at least the following scenarios:
+
+| Scenario | Expected behaviour |
+|---|---|
+| Normal payment to familiar receiver | Low risk when no adverse evidence exists |
+| First payment to unfamiliar receiver | Not automatically fraudulent |
+| ₹1 lakh college fee with trusted institution evidence | Not automatically high risk based on amount |
+| ₹1 lakh payment with only self-declared purpose | Do not treat purpose as proof |
+| Small payment to receiver with validated fraud evidence | Elevated risk |
+| Multiple rapid suspicious payments | Elevated risk |
+| Receiver flagged by communication detection | Communication signal influences assessment |
+| Receiver with duplicate fraud reports | Duplicate evidence is not counted repeatedly |
+| Receiver with only unverified reports | Do not treat reports as confirmed fraud |
+| First-time user without history | Handle uncertainty without crashing |
+| High-frequency legitimate merchant | Do not automatically classify as fraudulent |
+| Missing fraud-intelligence service | Clearly disclose unavailable intelligence |
+| Negative or zero amount | Reject request |
+| Invalid transaction type | Reject request |
+| Duplicate transaction ID | Handle consistently without duplicate records |
+| Missing ML model | Use documented fallback or explicit failure |
+| Unauthorized profile access | Reject access |
+| Future records in historical dataset | Exclude from current assessment |
+| Database restart | Persist appropriate records |
+| P2P and P2M payments | Both supported |
+
+Tests must verify actual behaviour, not merely check that an API returns HTTP 200.
+
+Use deterministic test fixtures.
+
+Do not hardcode specific transaction IDs to force expected risk results.
+
+---
+
+## 19. Seven-day development schedule
+
+Follow the team's existing seven-day schedule.
+
+### Day 1 — Architecture and setup
+
+- Inspect repository structure.
+- Establish module ownership boundaries.
+- Define proposed schemas and API contracts.
+- Define sender and receiver features.
+- Establish development database and mock intelligence interfaces.
+- Document dependencies required from Surya and Dheemanth.
+
+### Day 2 — Core development
+
+- Implement sender behaviour profiling.
+- Implement receiver reputation analysis.
+- Implement transaction feature extraction.
+- Implement explainable rule-based risk assessment.
+- Generate synthetic transaction histories.
+
+### Day 3 — ML and API completion
+
+- Train the Random Forest model.
+- Implement model inference.
+- Complete transaction assessment APIs.
+- Implement Pydantic validation.
+- Test the module independently.
+- Make API documentation available to Eswar and Dheemanth.
+
+By the end of Day 3, my module must have independently working APIs.
+
+### Day 4 — Cross-module integration
+
+- Connect Surya's communication signals.
+- Connect the shared fraud-intelligence interface.
+- Connect the transaction module to Dheemanth's unified risk engine.
+- Test mock-to-real adapter replacement.
+
+### Day 5 — Application integration
+
+- Support Eswar's frontend API integration.
+- Support Dileep's merchant-risk integration.
+- Test end-to-end P2P and P2M transaction scenarios.
+- Resolve API and database compatibility issues.
+
+### Day 6 — Testing, security and documentation
+
+- Evaluate the ML model and baseline.
+- Test false-positive scenarios.
+- Test insufficient-data scenarios.
+- Run automated tests.
+- Review security and error handling.
+- Prepare module documentation and evaluation reports.
+
+### Day 7 — Final handover
+
+- Finalize code.
+- Finalize model artifacts.
+- Finalize tests.
+- Finalize API and integration documentation.
+- Verify independent execution.
+- Assist with integrated application testing.
+- Provide the final module to the integration lead.
+
+Prioritize working functionality and integration over optional advanced features.
+
+---
+
+## 20. Git and team collaboration requirements
+
+We are six developers working on the same project.
+
+Before making changes:
+
+- Inspect the current Git repository.
+- Check the working tree for existing changes.
+- Understand the existing branch and project structure.
+- Use a dedicated transaction-development branch if appropriate and approved.
+
+Suggested branch name:
+
+`feature/karthik-transaction-fraud`
+
+Only modify files related to my assigned module.
+
+Do not delete, reset or overwrite existing teammate changes.
+
+Do not force-push, merge into the main branch, publish secrets or push remote changes without explicit authorization.
+
+Use descriptive commits where requested.
+
+Maintain a list of changed files and their purposes.
+
+Document any shared-file changes needed for final integration.
+
+---
+
+## 21. Documentation requirements
+
+Generate module-specific documentation explaining:
+
+1. Module objective.
+2. Overall working principle.
+3. Sender behaviour analysis.
+4. Receiver reputation analysis.
+5. Context-aware transaction assessment.
+6. Feature engineering.
+7. Machine learning algorithm.
+8. Synthetic dataset structure.
+9. Model training instructions.
+10. Model evaluation results.
+11. Risk-scoring design.
+12. API endpoints.
+13. Request and response examples.
+14. Database requirements.
+15. Communication module integration.
+16. Unified risk-engine integration.
+17. Frontend integration.
+18. Merchant module integration.
+19. Local installation and execution.
+20. Automated testing commands.
+21. Security and privacy considerations.
+22. Known limitations.
+23. Requirements for future authorized UPI integration.
+
+Explain technical decisions in simple English because I must understand and present the code myself.
+
+Include a module workflow diagram using Mermaid or another simple documentation format.
+
+---
+
+## 22. Coding standards
+
+Follow these principles:
+
+- Clean and readable Python.
+- Meaningful variable and function names.
+- Python type hints.
+- Small functions with clear responsibilities.
+- Separation of API, business logic, database and ML code.
+- Consistent error handling.
+- Minimal unnecessary dependencies.
+- Reusable functions.
+- Configurable thresholds.
+- Consistent data schemas.
+- Appropriate comments and docstrings.
+- Testable service interfaces.
+- No duplicated logic.
+- No unnecessary abstraction or overengineering.
+
+I am a student developer learning Python, FastAPI and machine learning.
+
+Build professional-quality code, but do not make the implementation unnecessarily difficult to understand.
+
+Avoid massive files, deeply nested classes and complicated design patterns where simpler approaches are sufficient.
+
+Do not use fake static risk outputs merely to make the demonstration look functional.
+
+All important functionality must actually execute.
+
+---
+
+## 23. Development execution instructions
+
+Follow this implementation process.
+
+### Step 1 — Inspect before coding
+
+Inspect the existing workspace, repository, dependencies, database setup, API contracts and available team code.
+
+If the repository is empty, establish only my module's development structure.
+
+Do not generate the other three modules.
+
+### Step 2 — Present a brief implementation plan
+
+Explain:
+
+- What you will build.
+- Which files will be created or modified.
+- How each part works.
+- Which dependencies come from other teammates.
+- Which dependencies will temporarily use mocks.
+- How the module will later integrate.
+
+Identify assumptions and contract conflicts.
+
+Ask for confirmation only for material decisions that affect shared architecture, destructive changes or unresolved integration contracts. Continue independently with safe, isolated development where possible.
+
+### Step 3 — Establish schemas and interfaces
+
+Define the transaction request, response, risk assessment, repository and intelligence-provider interfaces before implementing the complete business logic.
+
+Keep any unapproved integration contracts clearly marked as proposed.
+
+### Step 4 — Implement functional components
+
+Implement data access, feature engineering, sender profiles, receiver profiles, risk rules, ML training and transaction-risk assessment.
+
+Develop incrementally and verify each component.
+
+### Step 5 — Develop API endpoints
+
+Connect the business logic to a FastAPI APIRouter.
+
+Make the API independently accessible through the development entry point and Swagger UI.
+
+### Step 6 — Execute tests
+
+Generate synthetic data, train the model, run the API and execute automated tests using the available environment.
+
+Fix discovered implementation errors.
+
+Do not claim that a command, test, model or API worked unless it was actually executed successfully.
+
+Report anything that could not be executed.
+
+### Step 7 — Prepare final integration handover
+
+Provide:
+
+- Module-specific router registration instructions.
+- Import paths.
+- Shared dependency requirements.
+- Database requirements.
+- Environment configuration.
+- API contracts.
+- Example requests and responses.
+- Mock replacement instructions.
+- Frontend instructions.
+- Test results.
+- Known limitations.
+
+---
+
+## 24. Definition of completion
+
+My assigned module is complete when:
+
+- Sender behaviour profiling works.
+- Receiver reputation profiling works.
+- P2P and P2M transaction assessment works.
+- Amount deviation analysis works.
+- Transaction frequency and velocity analysis works.
+- New beneficiary detection works.
+- Legitimate high-value transaction context is considered.
+- Validated fraud reports influence risk assessment.
+- Communication fraud intelligence influences risk assessment.
+- A functional rule-based baseline exists.
+- A Random Forest training and inference pipeline exists.
+- Risk levels and reasons are generated dynamically.
+- Transaction APIs function independently.
+- Database records persist appropriately.
+- Missing data and missing services are handled.
+- Automated tests are created and executed where possible.
+- Actual model evaluation results are documented.
+- Frontend integration contracts are documented.
+- Unified risk-engine integration is documented.
+- The module can run locally without completed teammate modules.
+- Mock dependencies can be replaced without rewriting business logic.
+- No unrelated team modules have been implemented or overwritten.
+
+---
+
+## 25. Final instructions
+
+Your goal is not to create an isolated fraud-detection demonstration that must later be completely rewritten.
+
+Your goal is to create a functional, modular, maintainable and integration-ready transaction fraud-detection component belonging to the larger PayShield AI project.
+
+Prioritize:
+
+1. Correct fraud-risk assessment.
+2. Sender and receiver analysis.
+3. Prevention of false-positive classifications.
+4. Shared fraud-intelligence integration.
+5. Explainable results.
+6. Clean API contracts.
+7. Independent testing.
+8. Easy team integration.
+9. Security and privacy.
+10. Understandable code.
+
+Do not expand beyond the seven-day assigned scope by implementing advanced fraud-network graphs, federated learning, a full payment application, post-fraud recovery assistants or unrelated AI systems.
+
+Start by inspecting the current workspace.
+
+Then provide a concise development plan and begin implementing ONLY Module 2: Sender & Receiver-Based Transaction Fraud Detection.
+
+Remember: I am Karthik, the owner of Module 2. All other team roles are supplied for architectural understanding and integration compatibility, not for implementation.
+
+Build my module completely, test it properly and prepare it for seamless integration into PayShield AI.

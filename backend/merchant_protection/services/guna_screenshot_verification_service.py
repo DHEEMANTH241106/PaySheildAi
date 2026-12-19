@@ -381,6 +381,8 @@ def verify_payment_screenshot(
     elif mismatches:
         result["verification_status"] = "MISMATCH"
         result["message"] = "One or more screenshot details do not match the trusted payment record."
+        result["risk_score"] = max(image_security["risk_score"], 80)
+        result["risk_level"] = "HIGH"
 
     elif image_security.get("flagged_for_review"):
         result["verification_status"] = "FLAGGED_FOR_REVIEW"
@@ -389,10 +391,14 @@ def verify_payment_screenshot(
     elif trusted_status == "PENDING":
         result["verification_status"] = "PENDING"
         result["message"] = "The matching trusted payment record is still pending."
+        result["risk_score"] = max(image_security["risk_score"], 40)
+        result["risk_level"] = "MEDIUM"
 
     elif trusted_status != "SUCCESS":
         result["verification_status"] = "MISMATCH"
         result["message"] = "The trusted payment record is not successful."
+        result["risk_score"] = max(image_security["risk_score"], 80)
+        result["risk_level"] = "HIGH"
 
     else:
         result["verification_status"] = "MATCHED_TO_RECORD"
