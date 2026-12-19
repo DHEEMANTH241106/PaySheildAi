@@ -3,11 +3,13 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowRight, CheckCircle2, Lock, ShieldCheck, Smartphone, UserCheck } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useI18n } from '../context/I18nContext';
+import { useToast } from '../context/ToastContext';
 import { LanguageAndA11yBar } from '../components/LanguageAndA11yBar';
 
 export function LoginPage() {
   const { users, loginUser } = useApp();
   const { t } = useI18n();
+  const { showToast } = useToast();
   const navigate = useNavigate();
   const [selectedId, setSelectedId] = useState(users[0]?.id || 'user_rahul');
   const [customName, setCustomName] = useState('');
@@ -17,6 +19,7 @@ export function LoginPage() {
   const handleDemoLogin = () => {
     const user = users.find((u) => u.id === selectedId) || users[0];
     loginUser(user);
+    showToast(`Signed in as ${user.name}`, 'success');
     navigate('/');
   };
 
@@ -24,19 +27,20 @@ export function LoginPage() {
     e.preventDefault();
     if (!customName.trim() || !customUpi.trim()) return;
     const baseTemplate = users[0];
+    const cleanName = customName.trim();
     loginUser({
       ...baseTemplate,
       id: 'user_rahul',
-      name: customName.trim(),
+      name: cleanName,
       upiId: customUpi.trim(),
       role: 'Custom Session User',
-      avatar: customName
-        .trim()
+      avatar: cleanName
         .split(/\s+/)
         .map((p) => p[0]?.toUpperCase())
         .join('')
         .slice(0, 2),
     });
+    showToast(`Signed in as ${cleanName}`, 'success');
     navigate('/');
   };
 
@@ -57,11 +61,11 @@ export function LoginPage() {
         <LanguageAndA11yBar />
       </div>
 
-      <div style={{ maxWidth: 1040, width: '100%', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 24, alignItems: 'stretch' }}>
+      <div className="page-enter" style={{ maxWidth: 1040, width: '100%', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 24, alignItems: 'stretch' }}>
         {/* Left Hero Panel */}
         <div
           style={{
-            background: 'linear-gradient(155deg, #0b1324 0%, #172554 100%)',
+            background: 'radial-gradient(circle at top left, rgba(59,130,246,0.22), transparent 55%), linear-gradient(155deg, #090e1a 0%, #172554 100%)',
             color: '#f8fafc',
             borderRadius: 20,
             padding: 32,
@@ -69,6 +73,7 @@ export function LoginPage() {
             flexDirection: 'column',
             justifyContent: 'space-between',
             boxShadow: 'var(--shadow-lg)',
+            border: '1px solid rgba(255,255,255,0.08)',
           }}
         >
           <div>

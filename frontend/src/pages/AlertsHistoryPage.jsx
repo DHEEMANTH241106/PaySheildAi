@@ -13,6 +13,7 @@ import {
 import { Line } from 'react-chartjs-2';
 import { useApp } from '../context/AppContext';
 import { useI18n } from '../context/I18nContext';
+import { useToast } from '../context/ToastContext';
 import { RiskBadge, ShapFeatureList } from '../components/RiskVisuals';
 import { SpeakAlertButton } from '../components/LanguageAndA11yBar';
 import { getRiskTier } from '../services/fraudEngine';
@@ -22,6 +23,7 @@ ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Filler, 
 export function AlertsHistoryPage() {
   const { currentUser, transactions, alerts, updateAlertStatus } = useApp();
   const { t } = useI18n();
+  const { showToast } = useToast();
   const [searchQuery, setSearchQuery] = useState('');
   const [riskFilter, setRiskFilter] = useState('all');
   const [selectedTx, setSelectedTx] = useState(transactions[0] || null);
@@ -129,7 +131,10 @@ export function AlertsHistoryPage() {
                             <button
                               type="button"
                               className="btn btn-secondary btn-sm"
-                              onClick={() => updateAlertStatus(alert.id, 'Acknowledged')}
+                              onClick={() => {
+                                updateAlertStatus(alert.id, 'Acknowledged');
+                                showToast(`Alert ${alert.id} marked reviewed`, 'success');
+                              }}
                             >
                               <Check size={14} aria-hidden="true" />
                               {t('markReviewed')}
@@ -137,7 +142,10 @@ export function AlertsHistoryPage() {
                             <button
                               type="button"
                               className="btn btn-danger btn-sm"
-                              onClick={() => updateAlertStatus(alert.id, 'Blocked Receiver')}
+                              onClick={() => {
+                                updateAlertStatus(alert.id, 'Blocked Receiver');
+                                showToast(`Receiver blocked for ${alert.id}`, 'warning');
+                              }}
                             >
                               <ShieldBan size={14} aria-hidden="true" />
                               {t('blockReceiver')}
@@ -164,7 +172,7 @@ export function AlertsHistoryPage() {
                 </p>
               </div>
             </div>
-            <div style={{ height: 190 }}>
+            <div style={{ position: 'relative', height: 190, width: '100%', minWidth: 0 }}>
               <Line
                 data={hourlyData}
                 options={{
@@ -180,11 +188,14 @@ export function AlertsHistoryPage() {
             </div>
           </div>
 
-          <div className="card">
+          <div className="card ai-surface">
             <div className="card-header">
               <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                  <span className="ai-pill">SHAP Attribution</span>
+                </div>
                 <h3 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <Sparkles size={17} color="#2563eb" />
+                  <Sparkles size={17} color="#4f46e5" aria-hidden="true" />
                   Transaction SHAP Explanation
                 </h3>
                 <p className="card-subtitle">
@@ -257,7 +268,12 @@ export function AlertsHistoryPage() {
             </thead>
             <tbody>
               {filteredTransactions.map((tx) => (
-                <tr key={tx.id}>
+                <tr
+                  key={tx.id}
+                  className={selectedTx?.id === tx.id ? 'row-selected' : undefined}
+                  onClick={() => setSelectedTx(tx)}
+                  style={{ cursor: 'pointer' }}
+                >
                   <td className="mono" style={{ fontWeight: 600 }}>
                     {tx.id}
                   </td>

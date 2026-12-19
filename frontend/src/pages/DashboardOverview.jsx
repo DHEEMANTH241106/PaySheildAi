@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Activity,
   AlertTriangle,
@@ -9,6 +9,7 @@ import {
   QrCode,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
   Store,
 } from 'lucide-react';
 import {
@@ -30,6 +31,7 @@ ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend);
 export function DashboardOverview() {
   const { currentUser, transactions, alerts } = useApp();
   const { t } = useI18n();
+  const navigate = useNavigate();
 
   const blockedOrWarned = transactions.filter((tItem) => tItem.riskScore >= 60).length;
   const activeAlerts = alerts.filter((a) => a.status === 'Active').length;
@@ -43,8 +45,10 @@ export function DashboardOverview() {
       {
         label: '30-Day Normal Daily Spend (₹)',
         data: currentUser?.weeklyPattern || [400, 600, 350, 750, 500, 1200, 450],
-        backgroundColor: 'rgba(37, 99, 235, 0.78)',
-        borderRadius: 6,
+        backgroundColor: 'rgba(37, 99, 235, 0.82)',
+        hoverBackgroundColor: '#1d4ed8',
+        borderRadius: 8,
+        borderSkipped: false,
       },
     ],
   };
@@ -72,6 +76,7 @@ export function DashboardOverview() {
       icon: Activity,
       color: '#2563eb',
       bg: '#eff6ff',
+      tag: 'ML + SHAP',
       title: `1. ${t('navTxMl')}`,
       desc: t('pageTxSub'),
     },
@@ -80,6 +85,7 @@ export function DashboardOverview() {
       icon: QrCode,
       color: '#7c3aed',
       bg: '#f5f3ff',
+      tag: 'QR + VPA',
       title: `2. ${t('navQrAnalyzer')}`,
       desc: t('pageQrSub'),
     },
@@ -88,6 +94,7 @@ export function DashboardOverview() {
       icon: MessageSquareWarning,
       color: '#ea580c',
       bg: '#fff7ed',
+      tag: 'NLP Guard',
       title: `3. ${t('navScamSms')}`,
       desc: t('pageScamSub'),
     },
@@ -96,6 +103,7 @@ export function DashboardOverview() {
       icon: BellRing,
       color: '#059669',
       bg: '#ecfdf5',
+      tag: 'Ledger',
       title: `4. ${t('navAlertsHistory')}`,
       desc: t('pageAlertsSub'),
     },
@@ -121,75 +129,83 @@ export function DashboardOverview() {
 
       {/* KPI Row */}
       <div className="grid-4">
-        <div className="card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-            <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+        <Link to="/alerts-history" className="card interactive-card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
               {t('kpiScreened')}
             </span>
-            <ShieldCheck size={18} color="#2563eb" aria-hidden="true" />
+            <div className="kpi-icon-box" style={{ background: '#eff6ff', color: '#2563eb' }}>
+              <ShieldCheck size={17} aria-hidden="true" />
+            </div>
           </div>
-          <div className="tabular" style={{ fontSize: '1.75rem', fontWeight: 800 }}>
+          <div className="tabular" style={{ fontSize: '1.85rem', fontWeight: 800, letterSpacing: '-0.02em' }}>
             {transactions.length}
           </div>
           <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 4 }}>
             {currentUser?.name}
           </div>
-        </div>
+        </Link>
 
-        <div className="card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-            <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+        <Link to="/alerts-history" className="card interactive-card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
               {t('kpiFlagged')}
             </span>
-            <ShieldAlert size={18} color="#dc2626" aria-hidden="true" />
+            <div className="kpi-icon-box" style={{ background: '#fef2f2', color: '#dc2626' }}>
+              <ShieldAlert size={17} aria-hidden="true" />
+            </div>
           </div>
-          <div className="tabular" style={{ fontSize: '1.75rem', fontWeight: 800, color: '#dc2626' }}>
+          <div className="tabular" style={{ fontSize: '1.85rem', fontWeight: 800, color: '#dc2626', letterSpacing: '-0.02em' }}>
             {blockedOrWarned}
           </div>
           <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 4 }}>
             Risk score ≥ 60
           </div>
-        </div>
+        </Link>
 
-        <div className="card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-            <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+        <Link to="/alerts-history" className="card interactive-card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
               {t('kpiActiveAlerts')}
             </span>
-            <AlertTriangle size={18} color="#d97706" aria-hidden="true" />
+            <div className="kpi-icon-box" style={{ background: '#fffbeb', color: '#d97706' }}>
+              <AlertTriangle size={17} aria-hidden="true" />
+            </div>
           </div>
-          <div className="tabular" style={{ fontSize: '1.75rem', fontWeight: 800, color: '#d97706' }}>
+          <div className="tabular" style={{ fontSize: '1.85rem', fontWeight: 800, color: '#d97706', letterSpacing: '-0.02em' }}>
             {activeAlerts}
           </div>
           <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 4 }}>
             {t('navAlerts')}
           </div>
-        </div>
+        </Link>
 
-        <div className="card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-            <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+        <Link to="/transactions" className="card interactive-card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
               {t('kpiAvgSpend')}
             </span>
-            <Activity size={18} color="#059669" aria-hidden="true" />
+            <div className="kpi-icon-box" style={{ background: '#ecfdf5', color: '#059669' }}>
+              <Activity size={17} aria-hidden="true" />
+            </div>
           </div>
-          <div className="tabular" style={{ fontSize: '1.75rem', fontWeight: 800 }}>
+          <div className="tabular" style={{ fontSize: '1.85rem', fontWeight: 800, letterSpacing: '-0.02em' }}>
             ₹{currentUser?.baseline.avgAmount.toLocaleString('en-IN')}
           </div>
           <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 4 }}>
             Avg risk: {avgRisk}/100
           </div>
-        </div>
+        </Link>
       </div>
 
       {/* Merchant Dynamic QR Highlight */}
       <Link
         to="/merchant-qr"
-        className="card"
+        className="card interactive-card"
         style={{
-          background: 'linear-gradient(135deg, #0b1324 0%, #1d4ed8 100%)',
+          background: 'radial-gradient(circle at right top, rgba(99,102,241,0.35), transparent 50%), linear-gradient(135deg, #090e1a 0%, #1d4ed8 100%)',
           color: '#fff',
-          border: 'none',
+          border: '1px solid rgba(255,255,255,0.1)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -204,6 +220,7 @@ export function DashboardOverview() {
               height: 46,
               borderRadius: 12,
               background: 'rgba(255,255,255,0.14)',
+              border: '1px solid rgba(255,255,255,0.2)',
               display: 'grid',
               placeItems: 'center',
               flexShrink: 0,
@@ -218,14 +235,20 @@ export function DashboardOverview() {
             </div>
           </div>
         </div>
-        <span className="btn btn-sm" style={{ background: '#fff', color: '#0f172a' }}>
+        <span className="btn btn-sm" style={{ background: '#fff', color: '#0f172a', fontWeight: 700 }}>
           {t('createBillQr')} <ArrowUpRight size={15} aria-hidden="true" />
         </span>
       </Link>
 
       {/* 4 Modules Quick Launch */}
       <div>
-        <h2 style={{ margin: '0 0 12px', fontSize: '1rem', fontWeight: 700 }}>{t('modulesHeading')}</h2>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+          <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 700 }}>{t('modulesHeading')}</h2>
+          <span className="ai-pill">
+            <Sparkles size={12} aria-hidden="true" />
+            4 Integrated AI Modules
+          </span>
+        </div>
         <div className="grid-4">
           {modules.map((m) => {
             const Icon = m.icon;
@@ -233,12 +256,11 @@ export function DashboardOverview() {
               <Link
                 key={m.to}
                 to={m.to}
-                className="card"
+                className="card interactive-card"
                 style={{
                   display: 'flex',
                   flexDirection: 'column',
                   gap: 10,
-                  transition: 'transform 0.15s ease, box-shadow 0.15s ease',
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -255,7 +277,12 @@ export function DashboardOverview() {
                   >
                     <Icon size={20} aria-hidden="true" />
                   </div>
-                  <ArrowUpRight size={17} color="#64748b" aria-hidden="true" />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <span className="badge badge-neutral" style={{ fontSize: '0.68rem', padding: '2px 8px' }}>
+                      {m.tag}
+                    </span>
+                    <ArrowUpRight size={16} color="#64748b" aria-hidden="true" />
+                  </div>
                 </div>
                 <div style={{ fontWeight: 700, fontSize: '0.94rem' }}>{m.title}</div>
                 <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', lineHeight: 1.45 }}>{m.desc}</div>
@@ -278,7 +305,7 @@ export function DashboardOverview() {
             <span className="badge badge-brand">{currentUser?.baseline.paymentFrequency} Freq</span>
           </div>
 
-          <div style={{ height: 220 }}>
+          <div style={{ position: 'relative', height: 220, width: '100%', minWidth: 0 }}>
             <Bar data={weeklyChartData} options={chartOptions} />
           </div>
 
@@ -326,26 +353,26 @@ export function DashboardOverview() {
                   <th>Receiver</th>
                   <th>Amount</th>
                   <th>Risk</th>
-                  <th>Status</th>
                 </tr>
               </thead>
               <tbody>
                 {transactions.slice(0, 5).map((tx) => (
-                  <tr key={tx.id}>
+                  <tr
+                    key={tx.id}
+                    onClick={() => navigate('/alerts-history')}
+                    style={{ cursor: 'pointer' }}
+                  >
                     <td>
                       <div style={{ fontWeight: 600 }}>{tx.receiverName}</div>
-                      <div className="mono" style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                      <div className="mono" style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
                         {tx.receiverUpi}
                       </div>
                     </td>
-                    <td className="tabular" style={{ fontWeight: 700 }}>
+                    <td className="tabular" style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
                       ₹{tx.amount.toLocaleString('en-IN')}
                     </td>
                     <td>
                       <RiskBadge score={tx.riskScore} level={tx.riskLevel} />
-                    </td>
-                    <td>
-                      <span className="badge badge-neutral">{tx.status}</span>
                     </td>
                   </tr>
                 ))}

@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useI18n } from '../context/I18nContext';
+import { useToast } from '../context/ToastContext';
 import { confirmDynamicMerchantQr, createDynamicMerchantQr } from '../services/api';
 import { SpeakAlertButton } from '../components/LanguageAndA11yBar';
 
@@ -25,6 +26,7 @@ const QUICK_AMOUNTS = [20, 50, 100, 250, 500];
 export function MerchantDynamicQrPage() {
   const { currentUser, dynamicQrs, registerDynamicQr, updateDynamicQr, recordMerchantReceipt } = useApp();
   const { t } = useI18n();
+  const { showToast } = useToast();
 
   const [merchantName, setMerchantName] = useState(
     currentUser?.role?.includes('Store') ? currentUser.name : `${currentUser?.name || 'Merchant'} Store`
@@ -107,6 +109,7 @@ export function MerchantDynamicQrPage() {
       });
       registerDynamicQr(created);
       setActiveQrId(created.id);
+      showToast(`Single-use ₹${created.amount.toFixed(2)} QR ready (${created.id})`, 'info');
     } finally {
       setBusy(false);
     }
@@ -127,18 +130,15 @@ export function MerchantDynamicQrPage() {
           dismissReason: res.dismissReason,
         });
         recordMerchantReceipt(activeQr, res);
-        setFeedback({
-          type: 'success',
-          text: `Received exact ₹${activeQr.amount.toFixed(2)} (Ref: ${res.paymentRef}). QR ${activeQr.id} is now dismissed and invalidated!`,
-        });
+        const msg = `Received exact ₹${activeQr.amount.toFixed(2)} (Ref: ${res.paymentRef}). QR ${activeQr.id} is now dismissed and invalidated!`;
+        setFeedback({ type: 'success', text: msg });
+        showToast(`₹${activeQr.amount.toFixed(2)} paid — QR dismissed`, 'success');
       } else {
         if (res.status && res.status !== activeQr.status) {
           updateDynamicQr(activeQr.id, { status: res.status, dismissReason: res.reason });
         }
-        setFeedback({
-          type: 'error',
-          text: res.reason,
-        });
+        setFeedback({ type: 'error', text: res.reason });
+        showToast('QR payment rejected by exact-amount / single-use lock', 'error');
       }
     } finally {
       setBusy(false);
@@ -155,12 +155,14 @@ export function MerchantDynamicQrPage() {
       type: 'warning',
       text: `QR ${activeQr.id} was dismissed by shopkeeper and can no longer accept payments.`,
     });
+    showToast(`QR ${activeQr.id} dismissed`, 'warning');
   };
 
   const handleCopyUri = () => {
     if (!activeQr?.upiUri) return;
     navigator.clipboard?.writeText(activeQr.upiUri);
     setCopied(true);
+    showToast('UPI payment URI copied', 'success');
     setTimeout(() => setCopied(false), 1800);
   };
 
@@ -400,29 +402,38 @@ export function MerchantDynamicQrPage() {
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
                 <div>
                   <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>
-                    Fixed Exact Amount
+                    {t('fixedExactAmount')}
                   </div>
-                  <div className="tabular" style={{ fontSize: '1.8rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                  <div className="tabular" style={{ fontSize: '1.85rem', fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>
                     ₹{activeQr.amount.toFixed(2)}
                   </div>
                 </div>
                 <div style={{ textAlign: 'right' }}>
-                  <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontWeight: 600 }}>Expires In</div>
+                  <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('expiresIn')}</div>
                   <div
                     className="mono tabular"
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: 5,
-                      fontSize: '1.05rem',
+                      fontSize: '1.08rem',
                       fontWeight: 700,
-                      color: secondsLeft <= 30 ? 'var(--risk-critical)' : 'var(--brand)',
+                      color: secondsLeft <= 20 ? 'var(--risk-critical)' : 'var(--brand)',
                     }}
                   >
-                    <Clock size={15} />
+                    <Clock size={15} aria-hidden="true" />
                     {formatTimer(secondsLeft)}
                   </div>
                 </div>
+              </div>
+
+              <div className="progress-track" aria-hidden="true">
+                <div
+                  className={`progress-fill ${secondsLeft <= 20 ? 'urgent' : ''}`}
+                  style={{
+                    width: `${Math.max(0, Math.min(100, Math.round((secondsLeft / Math.max(1, activeQr.ttlSeconds || 60)) * 100)))}%`,
+                  }}
+                />
               </div>
 
               {qrImageUrl && (

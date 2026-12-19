@@ -7,17 +7,7 @@ export function LanguageAndA11yBar({ compact = false }) {
 
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-      <div
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: 4,
-          padding: '3px 6px',
-          borderRadius: 10,
-          border: '1px solid var(--border-strong)',
-          background: 'var(--bg-surface)',
-        }}
-      >
+      <div className="lang-pill">
         <Globe size={14} color="#2563eb" aria-hidden="true" />
         <label htmlFor="lang-select" className="skip-link">
           {t('languageLabel')}

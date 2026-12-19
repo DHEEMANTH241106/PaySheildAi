@@ -2,6 +2,7 @@ import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppProvider, useApp } from './context/AppContext';
 import { I18nProvider } from './context/I18nContext';
+import { ToastProvider } from './context/ToastContext';
 import { AppLayout } from './components/AppLayout';
 
 // MC-3 / NFR-5 Performance: route-level lazy loading keeps initial JS small
@@ -44,24 +45,26 @@ function ProtectedRoutes() {
 export default function App() {
   return (
     <I18nProvider>
-      <AppProvider>
-        <BrowserRouter>
-          <Suspense fallback={<PageLoader />}>
-            <Routes>
-              <Route path="/login" element={<LoginPage />} />
-              <Route element={<ProtectedRoutes />}>
-                <Route path="/" element={<DashboardOverview />} />
-                <Route path="/merchant-qr" element={<MerchantDynamicQrPage />} />
-                <Route path="/transactions" element={<TransactionFraudPage />} />
-                <Route path="/qr-analyzer" element={<QrAnalyzerPage />} />
-                <Route path="/scam-detector" element={<ScamDetectorPage />} />
-                <Route path="/alerts-history" element={<AlertsHistoryPage />} />
-              </Route>
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </Suspense>
-        </BrowserRouter>
-      </AppProvider>
+      <ToastProvider>
+        <AppProvider>
+          <BrowserRouter>
+            <Suspense fallback={<PageLoader />}>
+              <Routes>
+                <Route path="/login" element={<LoginPage />} />
+                <Route element={<ProtectedRoutes />}>
+                  <Route path="/" element={<DashboardOverview />} />
+                  <Route path="/merchant-qr" element={<MerchantDynamicQrPage />} />
+                  <Route path="/transactions" element={<TransactionFraudPage />} />
+                  <Route path="/qr-analyzer" element={<QrAnalyzerPage />} />
+                  <Route path="/scam-detector" element={<ScamDetectorPage />} />
+                  <Route path="/alerts-history" element={<AlertsHistoryPage />} />
+                </Route>
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </Suspense>
+          </BrowserRouter>
+        </AppProvider>
+      </ToastProvider>
     </I18nProvider>
   );
 }

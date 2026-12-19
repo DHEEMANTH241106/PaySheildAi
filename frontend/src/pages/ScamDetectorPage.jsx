@@ -4,7 +4,9 @@ import { analyzeScamMessage } from '../services/api';
 import { getRiskTier } from '../services/fraudEngine';
 import { RiskGauge } from '../components/RiskVisuals';
 import { useI18n } from '../context/I18nContext';
+import { useToast } from '../context/ToastContext';
 import { SpeakAlertButton } from '../components/LanguageAndA11yBar';
+import { AiProcessingSkeleton } from '../components/AiProcessingCard';
 
 const SAMPLE_MESSAGES = [
   {
@@ -27,6 +29,7 @@ const SAMPLE_MESSAGES = [
 
 export function ScamDetectorPage() {
   const { t } = useI18n();
+  const { showToast } = useToast();
   const [message, setMessage] = useState(SAMPLE_MESSAGES[0].text);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
@@ -38,6 +41,10 @@ export function ScamDetectorPage() {
     try {
       const res = await analyzeScamMessage(message.trim());
       setResult(res);
+      showToast(
+        `NLP Scan: ${res.riskScore}/100 (${res.riskLevel})`,
+        res.riskScore >= 60 ? 'warning' : 'success'
+      );
     } finally {
       setLoading(false);
     }
@@ -106,13 +113,16 @@ export function ScamDetectorPage() {
           </div>
         </form>
 
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }} aria-live="polite">
+        <div className="card ai-surface" style={{ display: 'flex', flexDirection: 'column', gap: 16 }} aria-live="polite">
           <div className="card-header" style={{ marginBottom: 0 }}>
             <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                <span className="ai-pill">NLP Scam Classifier</span>
+              </div>
               <h2 className="card-title">NLP Threat Assessment</h2>
               <p className="card-subtitle">Phishing intent classification &amp; extracted indicators</p>
             </div>
-            {result && (
+            {result && !loading && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                 <span className="badge badge-brand">{result.source}</span>
                 <SpeakAlertButton text={`${result.verdict}. Risk score ${result.riskScore}. ${result.recommendation}`} />
@@ -120,16 +130,10 @@ export function ScamDetectorPage() {
             )}
           </div>
 
-          {!result ? (
-            <div
-              style={{
-                padding: '44px 18px',
-                textAlign: 'center',
-                color: 'var(--text-muted)',
-                border: '1px dashed var(--border-strong)',
-                borderRadius: 14,
-              }}
-            >
+          {loading ? (
+            <AiProcessingSkeleton stage="Scanning message intent, urgency cues & URL reputation..." />
+          ) : !result ? (
+            <div className="ai-empty-state">
               <ScanSearch size={32} style={{ marginBottom: 8, opacity: 0.6 }} />
               <div style={{ fontWeight: 600, color: 'var(--text-secondary)' }}>Ready to Classify Message</div>
               <p style={{ margin: '6px 0 0', fontSize: '0.84rem' }}>
@@ -138,18 +142,7 @@ export function ScamDetectorPage() {
             </div>
           ) : (
             <>
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'auto 1fr',
-                  gap: 16,
-                  alignItems: 'center',
-                  padding: 14,
-                  borderRadius: 14,
-                  background: 'var(--bg-subtle)',
-                  border: '1px solid var(--border-color)',
-                }}
-              >
+              <div className="ai-result-hero">
                 <RiskGauge score={result.riskScore} subtitle="Scam Probability" />
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   <div style={{ fontWeight: 700, fontSize: '1rem' }}>{result.verdict}</div>

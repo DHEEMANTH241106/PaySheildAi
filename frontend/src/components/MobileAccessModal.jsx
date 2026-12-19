@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { Check, Copy, Smartphone, X } from 'lucide-react';
+import { useToast } from '../context/ToastContext';
 
 export function MobileAccessModal({ open, onClose }) {
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [copied, setCopied] = useState(false);
+  const { showToast } = useToast();
 
   const currentUrl = typeof window !== 'undefined' ? window.location.origin : '';
   const isLocalOnly =
@@ -22,6 +24,7 @@ export function MobileAccessModal({ open, onClose }) {
   const handleCopy = () => {
     navigator.clipboard?.writeText(currentUrl);
     setCopied(true);
+    showToast('App URL copied to clipboard', 'success');
     setTimeout(() => setCopied(false), 1800);
   };
 

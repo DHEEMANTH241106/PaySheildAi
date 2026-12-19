@@ -2,10 +2,12 @@ import React, { useState } from 'react';
 import { Activity, AlertOctagon, CheckCircle2, Cpu, Play, RotateCcw, ShieldAlert } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useI18n } from '../context/I18nContext';
+import { useToast } from '../context/ToastContext';
 import { analyzeTransaction } from '../services/api';
 import { getRiskTier } from '../services/fraudEngine';
 import { RiskGauge, ShapFeatureList } from '../components/RiskVisuals';
 import { SpeakAlertButton } from '../components/LanguageAndA11yBar';
+import { AiProcessingSkeleton } from '../components/AiProcessingCard';
 
 const PRESETS = [
   {
@@ -73,6 +75,7 @@ const PRESETS = [
 export function TransactionFraudPage() {
   const { currentUser, addAnalyzedTransaction } = useApp();
   const { t } = useI18n();
+  const { showToast } = useToast();
   const [form, setForm] = useState(PRESETS[1].values);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -92,8 +95,13 @@ export function TransactionFraudPage() {
       const latencyMs = Math.max(1, Math.round(performance.now() - t0));
       setResult({ ...res, latencyMs });
       addAnalyzedTransaction(form, res);
+      showToast(
+        `ML Risk: ${res.riskScore}/100 (${res.riskLevel})`,
+        res.riskScore >= 60 ? 'warning' : 'success'
+      );
     } catch (err) {
       setError(err.message || 'Failed to evaluate transaction');
+      showToast('Transaction scoring failed', 'error');
     } finally {
       setLoading(false);
     }
@@ -316,13 +324,16 @@ export function TransactionFraudPage() {
         </form>
 
         {/* Right: Prediction & SHAP Result */}
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }} aria-live="polite">
+        <div className="card ai-surface" style={{ display: 'flex', flexDirection: 'column', gap: 16 }} aria-live="polite">
           <div className="card-header" style={{ marginBottom: 0 }}>
             <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                <span className="ai-pill">ML + SHAP Engine</span>
+              </div>
               <h2 className="card-title">{t('mlAssessmentTitle')}</h2>
               <p className="card-subtitle">Real-time prediction &amp; feature attribution</p>
             </div>
-            {result && (
+            {result && !loading && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                 <span className="badge badge-neutral mono">{result.latencyMs} ms</span>
                 <span className="badge badge-brand">{result.source}</span>
@@ -331,16 +342,10 @@ export function TransactionFraudPage() {
             )}
           </div>
 
-          {!result ? (
-            <div
-              style={{
-                padding: '38px 18px',
-                textAlign: 'center',
-                color: 'var(--text-muted)',
-                border: '1px dashed var(--border-strong)',
-                borderRadius: 14,
-              }}
-            >
+          {loading ? (
+            <AiProcessingSkeleton stage="Extracting behavioral features & computing SHAP values..." />
+          ) : !result ? (
+            <div className="ai-empty-state">
               <Cpu size={32} style={{ marginBottom: 8, opacity: 0.6 }} />
               <div style={{ fontWeight: 600, color: 'var(--text-secondary)' }}>Ready to Screen Payment</div>
               <p style={{ margin: '6px 0 0', fontSize: '0.84rem' }}>
@@ -350,18 +355,7 @@ export function TransactionFraudPage() {
             </div>
           ) : (
             <>
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'auto 1fr',
-                  gap: 18,
-                  alignItems: 'center',
-                  padding: 14,
-                  borderRadius: 14,
-                  background: 'var(--bg-subtle)',
-                  border: '1px solid var(--border-color)',
-                }}
-              >
+              <div className="ai-result-hero">
                 <RiskGauge score={result.riskScore} />
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>

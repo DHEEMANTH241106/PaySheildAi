@@ -7,7 +7,9 @@ import { getRiskTier } from '../services/fraudEngine';
 import { RiskGauge } from '../components/RiskVisuals';
 import { useApp } from '../context/AppContext';
 import { useI18n } from '../context/I18nContext';
+import { useToast } from '../context/ToastContext';
 import { SpeakAlertButton } from '../components/LanguageAndA11yBar';
+import { AiProcessingSkeleton } from '../components/AiProcessingCard';
 
 const SAMPLE_QRS = [
   {
@@ -27,6 +29,7 @@ const SAMPLE_QRS = [
 export function QrAnalyzerPage() {
   const { dynamicQrs } = useApp();
   const { t } = useI18n();
+  const { showToast } = useToast();
   const [qrInput, setQrInput] = useState(SAMPLE_QRS[1].payload);
   const [previewDataUrl, setPreviewDataUrl] = useState('');
   const [decodeStatus, setDecodeStatus] = useState('');
@@ -50,6 +53,10 @@ export function QrAnalyzerPage() {
     try {
       const res = await analyzeQrOrUpi(qrInput.trim(), dynamicQrs);
       setResult(res);
+      showToast(
+        `QR Risk: ${res.riskScore}/100 (${res.riskLevel})`,
+        res.riskScore >= 60 ? 'warning' : 'success'
+      );
     } finally {
       setLoading(false);
     }
@@ -188,13 +195,16 @@ export function QrAnalyzerPage() {
         </form>
 
         {/* Right Output */}
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }} aria-live="polite">
+        <div className="card ai-surface" style={{ display: 'flex', flexDirection: 'column', gap: 16 }} aria-live="polite">
           <div className="card-header" style={{ marginBottom: 0 }}>
             <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                <span className="ai-pill">QR &amp; VPA Spoof Shield</span>
+              </div>
               <h2 className="card-title">QR Security Verdict</h2>
               <p className="card-subtitle">Extracted payee metadata &amp; spoofing diagnostics</p>
             </div>
-            {result && (
+            {result && !loading && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                 <span className="badge badge-brand">{result.source}</span>
                 <SpeakAlertButton text={`QR Risk score ${result.riskScore}. ${result.recommendation}`} />
@@ -202,16 +212,10 @@ export function QrAnalyzerPage() {
             )}
           </div>
 
-          {!result ? (
-            <div
-              style={{
-                padding: '38px 18px',
-                textAlign: 'center',
-                color: 'var(--text-muted)',
-                border: '1px dashed var(--border-strong)',
-                borderRadius: 14,
-              }}
-            >
+          {loading ? (
+            <AiProcessingSkeleton stage="Decoding VPA handle & checking brand spoofing / replay state..." />
+          ) : !result ? (
+            <div className="ai-empty-state">
               <QrCode size={32} style={{ marginBottom: 8, opacity: 0.6 }} />
               <div style={{ fontWeight: 600, color: 'var(--text-secondary)' }}>No QR Analyzed Yet</div>
               <p style={{ margin: '6px 0 0', fontSize: '0.84rem' }}>
@@ -221,18 +225,7 @@ export function QrAnalyzerPage() {
             </div>
           ) : (
             <>
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'auto 1fr',
-                  gap: 16,
-                  alignItems: 'center',
-                  padding: 14,
-                  borderRadius: 14,
-                  background: 'var(--bg-subtle)',
-                  border: '1px solid var(--border-color)',
-                }}
-              >
+              <div className="ai-result-hero">
                 <RiskGauge score={result.riskScore} subtitle={result.mode} />
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: '0.85rem' }}>
                   <div>

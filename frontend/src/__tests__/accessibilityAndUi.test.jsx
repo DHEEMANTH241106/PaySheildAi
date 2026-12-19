@@ -58,7 +58,11 @@ describe('Accessibility, Multilingual (EN/TE/HI) & Merchant QR UI', () => {
     fireEvent.click(receiveBtn);
 
     await waitFor(() => {
-      expect(screen.getByText(/₹50\.00 Paid — QR Dismissed/i)).toBeInTheDocument();
+      expect(screen.getByText('₹50.00 Paid — QR Dismissed')).toBeInTheDocument();
     });
+
+    const collapseBtn = screen.getByRole('button', { name: /Collapse sidebar/i });
+    fireEvent.click(collapseBtn);
+    expect(screen.getByLabelText('Sidebar navigation')).toHaveClass('collapsed');
   });
 });
