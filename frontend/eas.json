@@ -12,9 +12,16 @@
       "distribution": "internal",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_BASE_URL": "https://payshield-ai-backend-l7t7.onrender.com"
       }
     },
-    "production": {}
+    "production": {
+      "env": {
+        "EXPO_PUBLIC_API_BASE_URL": "https://payshield-ai-backend-l7t7.onrender.com"
+      }
+    }
   },
   "submit": {
     "production": {}
