@@ -26,6 +26,6 @@ The four fraud detection modules communicate through a shared fraud-intelligence
 
 ## Project Status
 
-Development – Pre-integration prototype.
+Development–Pre-integration prototype.
 
 Real UPI provider integration and external permissions are future phases.
