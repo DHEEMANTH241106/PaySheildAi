@@ -1,4 +1,4 @@
-﻿import httpx
+import httpx
 import io
 import sys
 from datetime import datetime, timezone
@@ -103,7 +103,7 @@ try:
     data = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
     failed_ok = (
         r.status_code == 200
-        and data.get("verification_status") in ("MISMATCH", "FLAGGED_FOR_REVIEW")
+        and data.get("verification_status") in ("FAILED", "MISMATCH", "FLAGGED_FOR_REVIEW")
         and data.get("trusted_payment_status") == "FAILED"
     )
     check("FAILED screenshot is not accepted as successful", failed_ok,
