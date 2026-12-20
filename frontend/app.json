@@ -41,6 +41,12 @@
           "microphonePermission": false
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "d8f94ccf-930a-4a63-bd31-54702e1f63dc"
+      }
+    },
+    "owner": "dheemanth_11"
   }
 }
