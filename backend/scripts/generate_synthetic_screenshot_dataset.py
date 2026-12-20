@@ -87,7 +87,31 @@ def generate_dataset(output_dir: Path = DEFAULT_OUTPUT_DIR) -> list[dict[str, st
         writer = csv.DictWriter(file, fieldnames=manifest[0].keys())
         writer.writeheader()
         writer.writerows(manifest)
+
+    # Also generate a standalone visually-tampered high-risk screenshot for direct testing
+    _generate_tampered_high_risk(output_dir / "tampered_high_risk.png")
     return manifest
+
+
+def _generate_tampered_high_risk(destination: Path) -> None:
+    from PIL.PngImagePlugin import PngInfo
+    image = Image.new("RGB", (1200, 850), "white")
+    draw = ImageDraw.Draw(image)
+    regular_font = _load_receipt_font(28)
+
+    draw.text((70, 55), "PAYSHIELD SYNTHETIC RECEIPT", font=regular_font, fill="black")
+    draw.text((70, 105), SYNTHETIC_DISCLAIMER, font=regular_font, fill="red")
+    draw.text((70, 210), "Payment status SUCCESS", font=regular_font, fill="black")
+    # Draw a visible rectangular patch overlay around the altered amount
+    draw.rectangle([55, 285, 520, 345], fill="#F2F4F8", outline="#9AA5B1", width=3)
+    draw.text((70, 300), "Amount INR 9500.00", font=regular_font, fill="black")
+    draw.text((70, 390), "Receiver attacker-tampered@upi", font=regular_font, fill="black")
+    draw.text((70, 480), "Transaction ID DEMO202612199999", font=regular_font, fill="black")
+    draw.text((70, 570), "Date and time 19 Dec 2026, 10:00 AM", font=regular_font, fill="black")
+
+    meta = PngInfo()
+    meta.add_text("Software", "Adobe Photoshop CC")
+    image.save(destination, format="PNG", pnginfo=meta)
 
 
 def main() -> None:
